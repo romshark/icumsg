@@ -4,15 +4,15 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/romshark/cldr/locale"
 	"github.com/romshark/icumsg"
-	"golang.org/x/text/language"
 )
 
 func ExampleTokenizer() {
 	msg := `Hello {arg} ({rank, ordinal})!`
 
 	var tokenizer icumsg.Tokenizer
-	tokens, err := tokenizer.Tokenize(language.English, nil, msg)
+	tokens, err := tokenizer.Tokenize(locale.MustParse("en"), nil, msg)
 	if err != nil {
 		fmt.Printf("ERR: at index %d: %v\n", tokenizer.Pos(), err)
 		os.Exit(1)
@@ -40,7 +40,7 @@ func ExampleTokenizer_error() {
 	msg := `{numMsgs,plural, one{# message} other{# messages} few{this is wrong}}`
 
 	var tokenizer icumsg.Tokenizer
-	_, err := tokenizer.Tokenize(language.English, nil, msg)
+	_, err := tokenizer.Tokenize(locale.MustParse("en"), nil, msg)
 	if err != nil {
 		fmt.Printf("Error at index %d: %v\n", tokenizer.Pos(), err)
 	}
@@ -51,7 +51,7 @@ func ExampleTokenizer_error() {
 
 func ExampleErrors() {
 	// varGender includes unsupported option "unknown".
-	locale := language.Ukrainian
+	locale := locale.MustParse("uk")
 	msg := `This message is valid but has incomplete plural and unknown select options:
 	missing one: {varNum, plural,
 		other{
@@ -116,7 +116,7 @@ func ExampleErrors() {
 }
 
 func ExampleAnalyze() {
-	locale := language.English
+	locale := locale.MustParse("en")
 
 	// varGender includes unsupported option "unknown".
 	msg := `This message is valid but has incomplete plural and unknown select options:

@@ -20,15 +20,15 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/romshark/cldr/locale"
 	"github.com/romshark/icumsg"
-	"golang.org/x/text/language"
 )
 
 func main() {
 	msg := `Hello {arg} ({rank, ordinal})!`
 
 	var tokenizer icumsg.Tokenizer
-	tokens, err := tokenizer.Tokenize(language.English, nil, msg)
+	tokens, err := tokenizer.Tokenize(locale.MustParse("en"), nil, msg)
 	if err != nil {
 		fmt.Printf("ERR: at index %d: %v\n", tokenizer.Pos(), err)
 		os.Exit(1)
@@ -75,8 +75,10 @@ defines a different syntax and is **not** supported.
   patterns like `#,##0.00` and `yyyy-MM-dd`. A style ends at the first `}` that's
   neither quoted nor closes a `{` within it. Every apostrophe in a style starts or ends
   quoted text, as in `{t, time, h 'o''clock' a}`.
-- Plural rules are generated from [CLDR](https://cldr.unicode.org/) version 48.
-  See [internal/cldr](internal/cldr/cldr_gen.go).
+- The plural categories of a locale come from its
+  [CLDR plural rules](https://www.unicode.org/reports/tr35/tr35-numbers.html#Language_Plural_Rules),
+  which package [github.com/romshark/cldr/plural](https://pkg.go.dev/github.com/romshark/cldr/plural)
+  provides.
 
 Deviations from ICU:
 
@@ -95,8 +97,8 @@ package main
 import (
 	"fmt"
 
+	"github.com/romshark/cldr/locale"
 	"github.com/romshark/icumsg"
-	"golang.org/x/text/language"
 )
 
 func main() {
@@ -104,7 +106,7 @@ func main() {
 	msg := `{numMsgs,plural, one{# message} other{# messages} few{this is wrong}}`
 
 	var tokenizer icumsg.Tokenizer
-	_, err := tokenizer.Tokenize(language.English, nil, msg)
+	_, err := tokenizer.Tokenize(locale.MustParse("en"), nil, msg)
 	if err != nil {
 		fmt.Printf("Error at index %d: %v\n", tokenizer.Pos(), err)
 	}
@@ -130,12 +132,12 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/romshark/cldr/locale"
 	"github.com/romshark/icumsg"
-	"golang.org/x/text/language"
 )
 
 func main() {
-	locale := language.English
+	locale := locale.MustParse("en")
 
 	// varGender lists unsupported option "unknown"
 	msg := `This message is valid but has incomplete plural and unknown select options:

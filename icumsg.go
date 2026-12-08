@@ -15,8 +15,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/romshark/icumsg/internal/cldr"
-	"golang.org/x/text/language"
+	"github.com/romshark/cldr/locale"
+	"github.com/romshark/cldr/plural"
 )
 
 // TokenType identifies a [Token].
@@ -164,11 +164,10 @@ type Token struct {
 // Tokenizer splits messages into tokens. Its zero value is ready to use,
 // but not concurrently.
 type Tokenizer struct {
-	loc    language.Tag
-	plural cldr.PluralRules
-	s      string
-	pos    int
-	level  int // The nesting level of the current message.
+	cardinal, ordinal plural.Categories // The plural categories of the locale.
+	s                 string
+	pos               int
+	level             int // The nesting level of the current message.
 }
 
 // MaxNestingLevel is the deepest option-message level, with the root at 0.
@@ -283,10 +282,10 @@ type SelectOptions func(argName string) (
 // Invalid input returns buffer unchanged; [Tokenizer.Pos] locates the error.
 // Option messages deeper than [MaxNestingLevel] fail with [ErrNestingTooDeep].
 func (t *Tokenizer) Tokenize(
-	locale language.Tag, buffer []Token, s string,
+	locale locale.Tag, buffer []Token, s string,
 ) ([]Token, error) {
-	t.loc, t.s, t.pos, t.level = locale, s, 0, 0 // Reset tokenizer.
-	t.plural = cldr.Lookup(t.loc)
+	t.s, t.pos, t.level = s, 0, 0 // Reset tokenizer.
+	t.cardinal, t.ordinal = plural.LocaleCategories(locale)
 
 	if s == "" {
 		return buffer, nil
@@ -447,12 +446,12 @@ func (t *Tokenizer) consumeArgument(buffer []Token) ([]Token, error) {
 			t.pos += len("plural") // Consume "plural".
 			t.skipWhitespaces()
 			return t.consumePluralArg(buffer, start, startName, endName,
-				TokenTypePlural, t.plural.Cardinal)
+				TokenTypePlural, t.cardinal)
 		case strings.HasPrefix(t.s[t.pos:], "selectordinal"):
 			t.pos += len("selectordinal") // Consume "selectordinal".
 			t.skipWhitespaces()
 			return t.consumePluralArg(buffer, start, startName, endName,
-				TokenTypeSelectOrdinal, t.plural.Ordinal)
+				TokenTypeSelectOrdinal, t.ordinal)
 		case strings.HasPrefix(t.s[t.pos:], "select"):
 			t.pos += len("select") // Consume "select".
 			t.skipWhitespaces()
@@ -706,7 +705,9 @@ func (t *Tokenizer) consumeOption(buffer []Token) ([]Token, error) {
 	return buffer, nil
 }
 
-func (t *Tokenizer) consumeOptionPlural(buffer []Token, f cldr.Rules) ([]Token, error) {
+func (t *Tokenizer) consumeOptionPlural(
+	buffer []Token, f plural.Categories,
+) ([]Token, error) {
 	start := t.pos
 	tp := TokenTypeOptionNumber
 	var initiatorBufIndex int
@@ -834,7 +835,7 @@ func (t *Tokenizer) consumeOptionPlural(buffer []Token, f cldr.Rules) ([]Token, 
 //
 // [ICU4C MessageFormat]: https://unicode-org.github.io/icu-docs/apidoc/released/icu4c/classicu_1_1MessageFormat.html
 func (t *Tokenizer) consumePluralArg(
-	buffer []Token, start, startName, endName int, tp TokenType, rules cldr.Rules,
+	buffer []Token, start, startName, endName int, tp TokenType, rules plural.Categories,
 ) ([]Token, error) {
 	if t.isEOF() {
 		return buffer, ErrUnexpectedEOF

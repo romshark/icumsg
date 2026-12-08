@@ -6,15 +6,15 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/romshark/icumsg/cldr"
-	"golang.org/x/text/language"
+	"github.com/romshark/cldr/locale"
+	"github.com/romshark/cldr/plural"
 )
 
 // ErrorPluralMissingOption reports missing locale plural categories.
 // Need lists the locale's categories, Has the argument's, and TokenIndex the
 // argument's token index. Ordinal distinguishes selectordinal from plural.
 type ErrorPluralMissingOption struct {
-	Need, Has  cldr.PluralRules
+	Need, Has  plural.Categories
 	TokenIndex int
 
 	// False means cardinal.
@@ -25,27 +25,27 @@ type ErrorPluralMissingOption struct {
 func (e ErrorPluralMissingOption) MissingOptions() iter.Seq[string] {
 	return func(yield func(string) bool) {
 		if e.Need.Zero && !e.Has.Zero {
-			if !yield(cldr.RuleZero) {
+			if !yield(plural.Zero) {
 				return
 			}
 		}
 		if e.Need.One && !e.Has.One {
-			if !yield(cldr.RuleOne) {
+			if !yield(plural.One) {
 				return
 			}
 		}
 		if e.Need.Two && !e.Has.Two {
-			if !yield(cldr.RuleTwo) {
+			if !yield(plural.Two) {
 				return
 			}
 		}
 		if e.Need.Few && !e.Has.Few {
-			if !yield(cldr.RuleFew) {
+			if !yield(plural.Few) {
 				return
 			}
 		}
 		if e.Need.Many && !e.Has.Many {
-			if !yield(cldr.RuleMany) {
+			if !yield(plural.Many) {
 				return
 			}
 		}
@@ -121,13 +121,14 @@ var errStopAnalyze = errors.New("stop")
 // Errors yields the message's semantic errors: [ErrorPluralMissingOption],
 // [ErrorSelectMissingOption], and [ErrorSelectInvalidOption].
 func Errors(
-	locale language.Tag, raw string, tokens []Token, selectOptions SelectOptions,
+	locale locale.Tag, raw string, tokens []Token, selectOptions SelectOptions,
 ) iter.Seq[error] {
+	cardinal, ordinal := plural.LocaleCategories(locale)
 	return func(yield func(error) bool) {
-		// Analyze can return only errStopAnalyze here.
-		_, _ = Analyze(
-			locale, raw, tokens,
-			selectOptions,
+		// analyze can return only errStopAnalyze here.
+		_, _ = analyze(
+			0, len(tokens), raw, tokens,
+			cardinal, ordinal, selectOptions,
 			func(index int) error {
 				tok := tokens[index]
 				argNameTok := tokens[index+1]
@@ -135,17 +136,15 @@ func Errors(
 				var err error
 				switch tok.Type {
 				case TokenTypePlural:
-					need, _ := cldr.LocalePluralRules(locale)
 					has := findAllPluralOptions(tokens, index)
 					err = ErrorPluralMissingOption{
-						Need: need, Has: has, TokenIndex: index,
+						Need: cardinal, Has: has, TokenIndex: index,
 					}
 
 				case TokenTypeSelectOrdinal:
-					_, need := cldr.LocalePluralRules(locale)
 					has := findAllPluralOptions(tokens, index)
 					err = ErrorPluralMissingOption{
-						Need: need, Has: has, Ordinal: true, TokenIndex: index,
+						Need: ordinal, Has: has, Ordinal: true, TokenIndex: index,
 					}
 
 				case TokenTypeSelect:
@@ -175,7 +174,7 @@ func Errors(
 	}
 }
 
-func findAllPluralOptions(tokens []Token, index int) (has cldr.PluralRules) {
+func findAllPluralOptions(tokens []Token, index int) (has plural.Categories) {
 	for t := range Options(tokens, index) {
 		switch tokens[t].Type {
 		case TokenTypeOptionZero:
@@ -231,28 +230,29 @@ func selectOptionName(msg string, tokens []Token, index int) string {
 // Callback errors stop analysis.
 // selectOptions, onIncomplete and onRejected must not be nil.
 func Analyze(
-	locale language.Tag,
+	locale locale.Tag,
 	src string,
 	buffer []Token,
 	selectOptions SelectOptions,
 	onIncomplete func(index int) error,
 	onRejected func(indexArgument, indexOption int) error,
 ) (totalChoices int, err error) {
-	return analyze(0, len(buffer), src, buffer, locale,
+	cardinal, ordinal := plural.LocaleCategories(locale)
+	return analyze(0, len(buffer), src, buffer, cardinal, ordinal,
 		selectOptions, onIncomplete, onRejected)
 }
 
+// analyze is [Analyze] for the tokens in buffer[startIndex:endIndex].
+// cardinal and ordinal are the plural categories of the locale.
 func analyze(
 	startIndex, endIndex int,
 	src string,
 	buffer []Token,
-	locale language.Tag,
+	cardinal, ordinal plural.Categories,
 	selectOptions SelectOptions,
 	onIncomplete func(index int) error,
 	onRejected func(indexArgument, indexOption int) error,
 ) (total int, err error) {
-	cardinal, ordinal := cldr.LocalePluralRules(locale)
-
 	// Never skip backward across separately tokenized messages.
 	for i := startIndex; i < endIndex; i++ {
 		t := buffer[i]
@@ -272,7 +272,7 @@ func analyze(
 				}
 				n, err := analyze(
 					j, buffer[j].IndexEnd,
-					src, buffer, locale,
+					src, buffer, cardinal, ordinal,
 					selectOptions, onIncomplete, onRejected,
 				)
 				if err != nil {
@@ -289,7 +289,7 @@ func analyze(
 			i = max(i, t.IndexEnd) // Skip contents.
 		case TokenTypePlural:
 			total++
-			var rules cldr.PluralRules
+			var rules plural.Categories
 			for j := range Options(buffer, i) {
 				switch buffer[j].Type {
 				case TokenTypeOptionZero:
@@ -307,7 +307,7 @@ func analyze(
 				}
 				n, err := analyze(
 					j, buffer[j].IndexEnd,
-					src, buffer, locale,
+					src, buffer, cardinal, ordinal,
 					selectOptions, onIncomplete, onRejected,
 				)
 				if err != nil {
@@ -323,7 +323,7 @@ func analyze(
 			i = max(i, t.IndexEnd) // Skip contents.
 		case TokenTypeSelectOrdinal:
 			total++
-			var rules cldr.PluralRules
+			var rules plural.Categories
 			for j := range Options(buffer, i) {
 				switch buffer[j].Type {
 				case TokenTypeOptionZero:
@@ -341,7 +341,7 @@ func analyze(
 				}
 				n, err := analyze(
 					j, buffer[j].IndexEnd,
-					src, buffer, locale,
+					src, buffer, cardinal, ordinal,
 					selectOptions, onIncomplete, onRejected,
 				)
 				if err != nil {
