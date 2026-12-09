@@ -1,0 +1,41 @@
+name: Release
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      # Fails before publishing if the tag has no changelog section or link.
+      - name: Cut the release notes from CHANGELOG.md
+        run: go run ./internal/cmd/release-notes -tag "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
+
+      # A tag with a suffix, such as v0.6.0-rc.1, is a pre-release,
+      # which GitHub never marks as the latest release.
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=
+          case "$GITHUB_REF_NAME" in *-*) prerelease=--prerelease ;; esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag $prerelease \
+            --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/release-notes.md"
+
+      # pkg.go.dev lists a version once the module proxy has fetched it.
+      - name: Fetch the version into the Go module proxy
+        run: go list -m "github.com/romshark/icumsg@$GITHUB_REF_NAME"
+        env:
+          GOPROXY: https://proxy.golang.org

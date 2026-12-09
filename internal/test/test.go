@@ -21,6 +21,13 @@ func RequireDeepEqual[T any](tb testing.TB, expect, actual T, msg ...any) {
 	}
 }
 
+func RequireTrue(tb testing.TB, condition bool, msg ...any) {
+	tb.Helper()
+	if !condition {
+		tb.Fatalf("\nexpected: true;\nreceived: false\n%s", msgStr(msg...))
+	}
+}
+
 func RequireErrIs(tb testing.TB, expect, actual error, msg ...any) {
 	tb.Helper()
 	if !errors.Is(actual, expect) {
