@@ -1365,7 +1365,10 @@ func TestTokenizeNestingLimit(t *testing.T) {
 			func(int) error { return nil }, func(int, int) error { return nil })
 		test.RequireNoErr(t, err, "%s", open)
 		test.RequireEqual(t, maxLevel, total, "%s", open)
-		for range icumsg.Errors(locale.MustParse("en"), msg, tokens, noOptions) {
+		for err := range icumsg.Errors(locale.MustParse("en"), msg, tokens, noOptions) {
+			if err == nil {
+				t.Fatalf("%s: nil error", open)
+			}
 		}
 
 		// The next level fails at its opening brace.
@@ -2247,7 +2250,10 @@ func checkTokens(
 			t.Fatalf("%v: Analyze = %d, %v; want %d choices", locale, total, err, choices)
 		}
 		// Exhaust the lazy sequence to catch panics.
-		for range icumsg.Errors(locale, input, tokens, options) {
+		for err := range icumsg.Errors(locale, input, tokens, options) {
+			if err == nil {
+				t.Fatalf("%v: nil error", locale)
+			}
 		}
 	}
 }
