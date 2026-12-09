@@ -1,8 +1,3 @@
-// Package icumsg tokenizes and prints [ICU MessageFormat] 1.0 (ICU 4.8 and later),
-// but not MessageFormat 2.0 ([UTS #35 Part 9]).
-//
-// [ICU MessageFormat]: https://unicode-org.github.io/icu/userguide/format_parse/messages/
-// [UTS #35 Part 9]: https://unicode.org/reports/tr35/tr35-messageFormat.html
 package icumsg
 
 import (
