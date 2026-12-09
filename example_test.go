@@ -1,6 +1,7 @@
 package icumsg_test
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -95,14 +96,13 @@ func ExampleErrors() {
 		})
 
 	for err := range errSeq {
-		switch e := err.(type) {
-		case icumsg.ErrorSelectMissingOption:
+		if e, ok := errors.AsType[icumsg.ErrorSelectMissingOption](err); ok {
 			varName := tokens[e.TokenIndex+1].String(msg, tokens)
 			fmt.Printf("ERR at %s: %v\n", varName, err.Error())
-		case icumsg.ErrorPluralMissingOption:
+		} else if e, ok := errors.AsType[icumsg.ErrorPluralMissingOption](err); ok {
 			varName := tokens[e.TokenIndex+1].String(msg, tokens)
 			fmt.Printf("ERR at %s: %v\n", varName, err.Error())
-		case icumsg.ErrorSelectInvalidOption:
+		} else if e, ok := errors.AsType[icumsg.ErrorSelectInvalidOption](err); ok {
 			varName := tokens[e.TokenIndexArgument+1].String(msg, tokens)
 			optName := tokens[e.TokenIndexOption+1].String(msg, tokens)
 			fmt.Printf("ERR at %s (option %q): %v\n", varName, optName, err.Error())

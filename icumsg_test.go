@@ -204,7 +204,10 @@ func TestTokenize(t *testing.T) {
 	}...)
 	// Only the immediate parent matters: a nested select cannot quote '#'.
 	f(t, locale.MustParse("en"), "{n,plural,other{{g,select,other{'#{x}' }}}}", []Token{
-		{Str: "{n,plural,other{{g,select,other{'#{x}' }}}}", Type: icumsg.TokenTypePlural},
+		{
+			Str:  "{n,plural,other{{g,select,other{'#{x}' }}}}",
+			Type: icumsg.TokenTypePlural,
+		},
 		{Str: "n", Type: icumsg.TokenTypeArgName},
 		{Str: "other{{g,select,other{'#{x}' }}}", Type: icumsg.TokenTypeOptionOther},
 		{Str: "{g,select,other{'#{x}' }}", Type: icumsg.TokenTypeSelect},
@@ -217,7 +220,10 @@ func TestTokenize(t *testing.T) {
 		{Str: "other{'#{x}' }", Type: icumsg.TokenTypeOptionTerm},
 		{Str: "{g,select,other{'#{x}' }}", Type: icumsg.TokenTypeComplexArgTerm},
 		{Str: "other{{g,select,other{'#{x}' }}}", Type: icumsg.TokenTypeOptionTerm},
-		{Str: "{n,plural,other{{g,select,other{'#{x}' }}}}", Type: icumsg.TokenTypeComplexArgTerm},
+		{
+			Str:  "{n,plural,other{{g,select,other{'#{x}' }}}}",
+			Type: icumsg.TokenTypeComplexArgTerm,
+		},
 	}...)
 
 	// Argument
@@ -368,7 +374,10 @@ func TestTokenize(t *testing.T) {
 	}...)
 	// A skeleton can have several stems.
 	f(t, locale.MustParse("en"), "{n, number, ::compact-short currency/USD}", []Token{
-		{Str: "{n, number, ::compact-short currency/USD}", Type: icumsg.TokenTypeSimpleArg},
+		{
+			Str:  "{n, number, ::compact-short currency/USD}",
+			Type: icumsg.TokenTypeSimpleArg,
+		},
 		{Str: "n", Type: icumsg.TokenTypeArgName},
 		{Str: "number", Type: icumsg.TokenTypeArgTypeNumber},
 		{Str: "::compact-short currency/USD", Type: icumsg.TokenTypeArgStyleSkeleton},
@@ -472,34 +481,35 @@ func TestTokenize(t *testing.T) {
 	}...)
 
 	// Select ordinal
-	f(t, locale.MustParse("en"), "{_n,selectordinal,one{#st}two{#nd}few{#rd}other{#th}}", []Token{
-		{
-			Str:  "{_n,selectordinal,one{#st}two{#nd}few{#rd}other{#th}}",
-			Type: icumsg.TokenTypeSelectOrdinal,
-		},
-		{Str: "_n", Type: icumsg.TokenTypeArgName},
+	f(t, locale.MustParse("en"), "{_n,selectordinal,one{#st}two{#nd}few{#rd}other{#th}}",
+		[]Token{
+			{
+				Str:  "{_n,selectordinal,one{#st}two{#nd}few{#rd}other{#th}}",
+				Type: icumsg.TokenTypeSelectOrdinal,
+			},
+			{Str: "_n", Type: icumsg.TokenTypeArgName},
 
-		{Str: "one{#st}", Type: icumsg.TokenTypeOptionOne},
-		{Str: "#st", Type: icumsg.TokenTypeLiteral},
-		{Str: "one{#st}", Type: icumsg.TokenTypeOptionTerm},
+			{Str: "one{#st}", Type: icumsg.TokenTypeOptionOne},
+			{Str: "#st", Type: icumsg.TokenTypeLiteral},
+			{Str: "one{#st}", Type: icumsg.TokenTypeOptionTerm},
 
-		{Str: "two{#nd}", Type: icumsg.TokenTypeOptionTwo},
-		{Str: "#nd", Type: icumsg.TokenTypeLiteral},
-		{Str: "two{#nd}", Type: icumsg.TokenTypeOptionTerm},
+			{Str: "two{#nd}", Type: icumsg.TokenTypeOptionTwo},
+			{Str: "#nd", Type: icumsg.TokenTypeLiteral},
+			{Str: "two{#nd}", Type: icumsg.TokenTypeOptionTerm},
 
-		{Str: "few{#rd}", Type: icumsg.TokenTypeOptionFew},
-		{Str: "#rd", Type: icumsg.TokenTypeLiteral},
-		{Str: "few{#rd}", Type: icumsg.TokenTypeOptionTerm},
+			{Str: "few{#rd}", Type: icumsg.TokenTypeOptionFew},
+			{Str: "#rd", Type: icumsg.TokenTypeLiteral},
+			{Str: "few{#rd}", Type: icumsg.TokenTypeOptionTerm},
 
-		{Str: "other{#th}", Type: icumsg.TokenTypeOptionOther},
-		{Str: "#th", Type: icumsg.TokenTypeLiteral},
-		{Str: "other{#th}", Type: icumsg.TokenTypeOptionTerm},
+			{Str: "other{#th}", Type: icumsg.TokenTypeOptionOther},
+			{Str: "#th", Type: icumsg.TokenTypeLiteral},
+			{Str: "other{#th}", Type: icumsg.TokenTypeOptionTerm},
 
-		{
-			Str:  "{_n,selectordinal,one{#st}two{#nd}few{#rd}other{#th}}",
-			Type: icumsg.TokenTypeComplexArgTerm,
-		},
-	}...)
+			{
+				Str:  "{_n,selectordinal,one{#st}two{#nd}few{#rd}other{#th}}",
+				Type: icumsg.TokenTypeComplexArgTerm,
+			},
+		}...)
 
 	{ // Plural offset
 		full := `{x,plural,offset:3 other{o}}`
@@ -810,7 +820,10 @@ func TestTokenize(t *testing.T) {
 	// Nested arguments may reuse outer option names.
 	f(t, locale.MustParse("en"), "{a,select,x{{b,select,x{ok} other{ok}}} other{ok}}",
 		[]Token{
-			{Str: "{a,select,x{{b,select,x{ok} other{ok}}} other{ok}}", Type: icumsg.TokenTypeSelect},
+			{
+				Str:  "{a,select,x{{b,select,x{ok} other{ok}}} other{ok}}",
+				Type: icumsg.TokenTypeSelect,
+			},
 			{Str: "a", Type: icumsg.TokenTypeArgName},
 			{Str: "x{{b,select,x{ok} other{ok}}}", Type: icumsg.TokenTypeOption},
 			{Str: "x", Type: icumsg.TokenTypeOptionName},
@@ -828,11 +841,17 @@ func TestTokenize(t *testing.T) {
 			{Str: "other{ok}", Type: icumsg.TokenTypeOptionOther},
 			{Str: "ok", Type: icumsg.TokenTypeLiteral},
 			{Str: "other{ok}", Type: icumsg.TokenTypeOptionTerm},
-			{Str: "{a,select,x{{b,select,x{ok} other{ok}}} other{ok}}", Type: icumsg.TokenTypeComplexArgTerm},
+			{
+				Str:  "{a,select,x{{b,select,x{ok} other{ok}}} other{ok}}",
+				Type: icumsg.TokenTypeComplexArgTerm,
+			},
 		}...)
 	f(t, locale.MustParse("en"), "{a,plural,=0{{b,plural,=0{ok} other{ok}}} other{ok}}",
 		[]Token{
-			{Str: "{a,plural,=0{{b,plural,=0{ok} other{ok}}} other{ok}}", Type: icumsg.TokenTypePlural},
+			{
+				Str:  "{a,plural,=0{{b,plural,=0{ok} other{ok}}} other{ok}}",
+				Type: icumsg.TokenTypePlural,
+			},
 			{Str: "a", Type: icumsg.TokenTypeArgName},
 			{Str: "=0{{b,plural,=0{ok} other{ok}}}", Type: icumsg.TokenTypeOptionNumber},
 			{Str: "=0", Type: icumsg.TokenTypeOptionName},
@@ -850,7 +869,10 @@ func TestTokenize(t *testing.T) {
 			{Str: "other{ok}", Type: icumsg.TokenTypeOptionOther},
 			{Str: "ok", Type: icumsg.TokenTypeLiteral},
 			{Str: "other{ok}", Type: icumsg.TokenTypeOptionTerm},
-			{Str: "{a,plural,=0{{b,plural,=0{ok} other{ok}}} other{ok}}", Type: icumsg.TokenTypeComplexArgTerm},
+			{
+				Str:  "{a,plural,=0{{b,plural,=0{ok} other{ok}}} other{ok}}",
+				Type: icumsg.TokenTypeComplexArgTerm,
+			},
 		}...)
 }
 
@@ -907,7 +929,10 @@ func TestTokenizePatternWhiteSpace(t *testing.T) {
 	const template = "{ n , plural , offset: 1 one { # } other { # } }" +
 		"{ g , select , male { m } other { o } }{ d , date , short }"
 	expect := []Token{
-		{Str: "{ n , plural , offset: 1 one { # } other { # } }", Type: icumsg.TokenTypePlural},
+		{
+			Str:  "{ n , plural , offset: 1 one { # } other { # } }",
+			Type: icumsg.TokenTypePlural,
+		},
 		{Str: "n", Type: icumsg.TokenTypeArgName},
 		{Str: "1", Type: icumsg.TokenTypePluralOffset},
 		{Str: "one { # }", Type: icumsg.TokenTypeOptionOne},
@@ -916,7 +941,10 @@ func TestTokenizePatternWhiteSpace(t *testing.T) {
 		{Str: "other { # }", Type: icumsg.TokenTypeOptionOther},
 		{Str: " # ", Type: icumsg.TokenTypeLiteral},
 		{Str: "other { # }", Type: icumsg.TokenTypeOptionTerm},
-		{Str: "{ n , plural , offset: 1 one { # } other { # } }", Type: icumsg.TokenTypeComplexArgTerm},
+		{
+			Str:  "{ n , plural , offset: 1 one { # } other { # } }",
+			Type: icumsg.TokenTypeComplexArgTerm,
+		},
 		{Str: "{ g , select , male { m } other { o } }", Type: icumsg.TokenTypeSelect},
 		{Str: "g", Type: icumsg.TokenTypeArgName},
 		{Str: "male { m }", Type: icumsg.TokenTypeOption},
@@ -926,7 +954,10 @@ func TestTokenizePatternWhiteSpace(t *testing.T) {
 		{Str: "other { o }", Type: icumsg.TokenTypeOptionOther},
 		{Str: " o ", Type: icumsg.TokenTypeLiteral},
 		{Str: "other { o }", Type: icumsg.TokenTypeOptionTerm},
-		{Str: "{ g , select , male { m } other { o } }", Type: icumsg.TokenTypeComplexArgTerm},
+		{
+			Str:  "{ g , select , male { m } other { o } }",
+			Type: icumsg.TokenTypeComplexArgTerm,
+		},
 		{Str: "{ d , date , short }", Type: icumsg.TokenTypeSimpleArg},
 		{Str: "d", Type: icumsg.TokenTypeArgName},
 		{Str: "date", Type: icumsg.TokenTypeArgTypeDate},
@@ -945,7 +976,10 @@ func TestTokenizePatternWhiteSpace(t *testing.T) {
 
 			expectWS := make([]Token, len(expect))
 			for i, e := range expect {
-				expectWS[i] = Token{Str: strings.ReplaceAll(e.Str, " ", string(ws)), Type: e.Type}
+				expectWS[i] = Token{
+					Str:  strings.ReplaceAll(e.Str, " ", string(ws)),
+					Type: e.Type,
+				}
 			}
 			compareTokens(t, expectWS, ToTestTokens(input, buffer, buffer))
 		})
@@ -1063,13 +1097,13 @@ func TestPluralRulesOfAllLocales(t *testing.T) {
 			categories plural.Categories
 		}{{"plural", cardinal}, {"selectordinal", ordinal}} {
 			// The locale's exact categories are complete.
-			msg := "{n, " + kind.arg + ","
+			parts := []string{"{n, " + kind.arg + ","}
 			for _, c := range categories {
 				if c.in(kind.categories) {
-					msg += " " + c.name + "{#}"
+					parts = append(parts, c.name+"{#}")
 				}
 			}
-			msg += " other{#}}"
+			msg := strings.Join(append(parts, "other{#}}"), " ")
 			tokens, err := tokenizer.Tokenize(tag, nil, msg)
 			test.RequireNoErr(t, err, "%v: %s", tag, msg)
 			total, err := icumsg.Analyze(tag, msg, tokens, noOptions,
@@ -1272,26 +1306,34 @@ var TestsErrors = []TestError{
 	{"{n, select, other{a} few{b} few{c}}", 28, icumsg.ErrDuplicateOption},
 	{"{n, select, other{a} many{b} many{c}}", 29, icumsg.ErrDuplicateOption},
 	// Duplicate beside a nested reuse of the name.
-	{"{a,select,x{{b,select,x{ok} x{ok} other{ok}}} other{ok}}", 28,
-		icumsg.ErrDuplicateOption},
-	{"{a,select,x{{b,select,x{ok} other{ok}}} x{ok} other{ok}}", 40,
-		icumsg.ErrDuplicateOption},
-	{"{a,plural,=0{{b,plural,=0{ok} =0{ok} other{ok}}} other{ok}}", 30,
-		icumsg.ErrDuplicateOption},
-	{"{a,plural,=0{{b,plural,=0{ok} other{ok}}} =0{ok} other{ok}}", 42,
-		icumsg.ErrDuplicateOption},
+	{
+		"{a,select,x{{b,select,x{ok} x{ok} other{ok}}} other{ok}}", 28,
+		icumsg.ErrDuplicateOption,
+	},
+	{
+		"{a,select,x{{b,select,x{ok} other{ok}}} x{ok} other{ok}}", 40,
+		icumsg.ErrDuplicateOption,
+	},
+	{
+		"{a,plural,=0{{b,plural,=0{ok} =0{ok} other{ok}}} other{ok}}", 30,
+		icumsg.ErrDuplicateOption,
+	},
+	{
+		"{a,plural,=0{{b,plural,=0{ok} other{ok}}} =0{ok} other{ok}}", 42,
+		icumsg.ErrDuplicateOption,
+	},
 	// Report the first repeated name.
 	{"{n, select, a{1} b{1} b{1} a{1} other{1}}", 22, icumsg.ErrDuplicateOption},
 	{"{n, plural, =0{1} one{1} one{1} =0{1} other{1}}", 25, icumsg.ErrDuplicateOption},
 	// Find duplicates before and after the eight-name map threshold.
-	{"{n, select, a{1} b{1} c{1} d{1} e{1} f{1} g{1} h{1} i{1} a{1} other{1}}", 57,
-		icumsg.ErrDuplicateOption},
-	{"{n, select, a{1} b{1} c{1} d{1} e{1} f{1} g{1} h{1} i{1} j{1} j{1} other{1}}", 62,
-		icumsg.ErrDuplicateOption},
-	{"{n, plural, =0{1} =1{1} =2{1} =3{1} =4{1} =5{1} =6{1} =7{1} =8{1} =0{1} other{1}}", 66,
-		icumsg.ErrDuplicateOption},
-	{"{n, plural, =0{1} =1{1} =2{1} =3{1} =4{1} =5{1} =6{1} =7{1} =8{1} =9{1} =9{1} other{1}}", 72,
-		icumsg.ErrDuplicateOption},
+	{"{n, select, a{1} b{1} c{1} d{1} e{1} f{1} g{1} h{1} i{1}" +
+		" a{1} other{1}}", 57, icumsg.ErrDuplicateOption},
+	{"{n, select, a{1} b{1} c{1} d{1} e{1} f{1} g{1} h{1} i{1}" +
+		" j{1} j{1} other{1}}", 62, icumsg.ErrDuplicateOption},
+	{"{n, plural, =0{1} =1{1} =2{1} =3{1} =4{1} =5{1} =6{1} =7{1} =8{1}" +
+		" =0{1} other{1}}", 66, icumsg.ErrDuplicateOption},
+	{"{n, plural, =0{1} =1{1} =2{1} =3{1} =4{1} =5{1} =6{1} =7{1} =8{1}" +
+		" =9{1} =9{1} other{1}}", 72, icumsg.ErrDuplicateOption},
 	// Missing option 'other'.
 	{"prefix {x,plural, }", 7, icumsg.ErrMissingOptionOther},
 	{"prefix {x,select, }", 7, icumsg.ErrMissingOptionOther},
@@ -1460,7 +1502,10 @@ func TestOptions(t *testing.T) {
 		// Options under =n belong to the nested argument.
 		nested := "Prefix {x,plural,=0{{g,select,male{m} other{o}}} one{a} other{b}}"
 		fn(t, nested, 1, // plural
-			Token{Str: "=0{{g,select,male{m} other{o}}}", Type: icumsg.TokenTypeOptionNumber},
+			Token{
+				Str:  "=0{{g,select,male{m} other{o}}}",
+				Type: icumsg.TokenTypeOptionNumber,
+			},
 			Token{Str: "one{a}", Type: icumsg.TokenTypeOptionOne},
 			Token{Str: "other{b}", Type: icumsg.TokenTypeOptionOther})
 		fn(t, nested, 5, // x=0
@@ -1631,7 +1676,8 @@ func TestAnalyze(t *testing.T) {
 		nil, 0, 0, 1, []string{"{_0, plural, offset:1 =0{a} other{# c}}"}, nil)
 	fn(t, locale.MustParse("en"), "missing one: {_0, plural, other{# a}}",
 		nil, 0, 0, 1, []string{"{_0, plural, other{# a}}"}, nil)
-	fn(t, locale.MustParse("uk"), "missing: one,few,many: {_0, selectordinal, other{# a}}",
+	fn(t, locale.MustParse("uk"),
+		"missing: one,few,many: {_0, selectordinal, other{# a}}",
 		nil, 0, 0, 1, []string{"{_0, selectordinal, other{# a}}"}, nil)
 	fn(t, locale.MustParse("ar"),
 		"missing two: {_0, plural, one{# b} other{# a} few{# c} many{# d} zero{# e}}",
@@ -1643,7 +1689,8 @@ func TestAnalyze(t *testing.T) {
 		nil, 0, 0, 1, []string{"{_0, selectordinal, other{# a}}"}, nil)
 
 	// Expect rejected options.
-	fn(t, locale.MustParse("en"), "unknown c,d: {_0, select, d{d} a{a} b{b} c{c} other{o}}",
+	fn(t, locale.MustParse("en"),
+		"unknown c,d: {_0, select, d{d} a{a} b{b} c{c} other{o}}",
 		map[string][]string{"_0": {"a", "b"}},
 		icumsg.OptionsPresencePolicyRequired, icumsg.OptionUnknownPolicyReject,
 		1, nil, []string{"d{d}", "c{c}"})
@@ -1898,8 +1945,8 @@ func TestCompletenessErrors(t *testing.T) {
 		"unknown is wrong: {var0_gender, select, unknown{-} female{-} male{-} other{-}}",
 		optionsGender, func(t *testing.T, errs []error) {
 			test.RequireEqual(t, 1, len(errs))
-			test.RequireErrType[icumsg.ErrorSelectInvalidOption](t, errs[0])
-			e := errs[0].(icumsg.ErrorSelectInvalidOption)
+			e, ok := errors.AsType[icumsg.ErrorSelectInvalidOption](errs[0])
+			test.RequireEqual(t, true, ok)
 			test.RequireEqual(t, 1, e.TokenIndexArgument)
 			test.RequireEqual(t, 3, e.TokenIndexOption)
 			test.RequireEqual(t, "invalid select option", errs[0].Error())
@@ -2094,7 +2141,6 @@ func TestCompletenessErrors(t *testing.T) {
 			test.RequireErrType[icumsg.ErrorSelectMissingOption](t, errs[4])
 			test.RequireEqual(t, "missing select options [female]",
 				errs[4].Error())
-
 		})
 }
 
@@ -2281,7 +2327,8 @@ func checkSequence(
 				tokens[i].Type <= icumsg.TokenTypeArgStyleSkeleton {
 				i++
 			}
-		case icumsg.TokenTypePlural, icumsg.TokenTypeSelect, icumsg.TokenTypeSelectOrdinal:
+		case icumsg.TokenTypePlural, icumsg.TokenTypeSelect,
+			icumsg.TokenTypeSelectOrdinal:
 			term := tok.IndexEnd
 			if term <= i || term >= to || tokens[term].IndexStart != i ||
 				tokens[term].Type != icumsg.TokenTypeComplexArgTerm {
@@ -2296,7 +2343,8 @@ func checkSequence(
 			t.Fatalf("unexpected %s at %d", tok.Type, at)
 		}
 		if tok.IndexStart != pos {
-			t.Fatalf("%s at %d starts at byte %d, want %d", tok.Type, at, tok.IndexStart, pos)
+			t.Fatalf("%s at %d starts at byte %d, want %d",
+				tok.Type, at, tok.IndexStart, pos)
 		}
 		pos = tokEnd
 	}
@@ -2330,7 +2378,8 @@ func checkOptions(
 			t.Fatalf("option %d links to %d", j, optTerm)
 		}
 		first := j + 1
-		if opt.Type == icumsg.TokenTypeOption || opt.Type == icumsg.TokenTypeOptionNumber {
+		if opt.Type == icumsg.TokenTypeOption ||
+			opt.Type == icumsg.TokenTypeOptionNumber {
 			if tokens[first].Type != icumsg.TokenTypeOptionName {
 				t.Fatalf("option %d has no name", j)
 			}

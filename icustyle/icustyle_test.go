@@ -48,7 +48,8 @@ func TestErrors(t *testing.T) {
 	f(t, "en", "{n, number, ::compact-short}")
 	f(t, "en", "{n, number, ::currency/EUR sign-accounting}")
 	f(t, "en", "{n, number, ::measure-unit/length-meter unit-width-full-name}")
-	f(t, "en", "{n, number, ::measure-unit/length-meter per-measure-unit/duration-second}")
+	f(t, "en",
+		"{n, number, ::measure-unit/length-meter per-measure-unit/duration-second}")
 	f(t, "en", "{d, date, ::yMMMd}")
 	f(t, "en", "{t, time, ::jmm}")
 	f(t, "en", "{n,spellout,%spellout-ordinal}")
@@ -91,7 +92,8 @@ func TestErrors(t *testing.T) {
 	f(t, "en", "{n,spellout,%%spellout-ordinal}", unknown("%%spellout-ordinal"))
 	f(t, "en", "{n, spellout, short}", unknown("short"))
 	f(t, "en", "{n, spellout, ::x}", unknown("::x"))
-	f(t, "en", "{n,ordinal,%digits-ordinal-feminine}", unknown("%digits-ordinal-feminine"))
+	f(t, "en", "{n,ordinal,%digits-ordinal-feminine}",
+		unknown("%digits-ordinal-feminine"))
 	f(t, "en", "{n,duration,%nonexistent}", unknown("%nonexistent"))
 	f(t, "en", "{n,duration,%spellout-ordinal}", unknown("%spellout-ordinal"))
 	// With whitespace, an unknown name is still unknown.
@@ -136,48 +138,76 @@ func BenchmarkErrors(b *testing.B) {
 		valid, invalid string // Either may be empty.
 		invalidErrs    int
 	}{
-		{name: "no styles", locale: "en",
-			valid: "Hi {name}, {n, plural, one{# message} other{# messages}}"},
-		{name: "keywords", locale: "en",
-			valid: "{n, number, integer} {d, date, short} {n, spellout}"},
-		{name: "number skeleton", locale: "en",
+		{
+			name: "no styles", locale: "en",
+			valid: "Hi {name}, {n, plural, one{# message} other{# messages}}",
+		},
+		{
+			name: "keywords", locale: "en",
+			valid: "{n, number, integer} {d, date, short} {n, spellout}",
+		},
+		{
+			name: "number skeleton", locale: "en",
 			valid:   "{n, number, ::compact-short}",
-			invalid: "{n, number, ::compact-shrt}", invalidErrs: 1},
-		{name: "number unit", locale: "en",
+			invalid: "{n, number, ::compact-shrt}", invalidErrs: 1,
+		},
+		{
+			name: "number unit", locale: "en",
 			valid:       "{n, number, ::measure-unit/length-meter unit-width-full-name}",
 			invalid:     "{n, number, ::measure-unit/length-meterz unit-width-full-name}",
-			invalidErrs: 1},
-		{name: "number unsupported", locale: "en",
-			valid: "{n, number, ::currency/XYZ}"},
-		{name: "date skeleton", locale: "en",
+			invalidErrs: 1,
+		},
+		{
+			name: "number unsupported", locale: "en",
+			valid: "{n, number, ::currency/XYZ}",
+		},
+		{
+			name: "date skeleton", locale: "en",
 			valid:   "{d, date, ::yMMMd}",
-			invalid: "{d, date, ::yMMMd!}", invalidErrs: 1},
-		{name: "date unsupported", locale: "en",
-			valid: "{d, date, ::yMMMdw}"},
-		{name: "spellout", locale: "en",
+			invalid: "{d, date, ::yMMMd!}", invalidErrs: 1,
+		},
+		{
+			name: "date unsupported", locale: "en",
+			valid: "{d, date, ::yMMMdw}",
+		},
+		{
+			name: "spellout", locale: "en",
 			valid:   "{n,spellout,%spellout-ordinal}",
-			invalid: "{n,spellout,%nonexistent}", invalidErrs: 1},
-		{name: "spellout whitespace", locale: "en",
-			invalid: "{n, spellout, %spellout-ordinal}", invalidErrs: 1},
-		{name: "spellout ru", locale: "ru",
+			invalid: "{n,spellout,%nonexistent}", invalidErrs: 1,
+		},
+		{
+			name: "spellout whitespace", locale: "en",
+			invalid: "{n, spellout, %spellout-ordinal}", invalidErrs: 1,
+		},
+		{
+			name: "spellout ru", locale: "ru",
 			valid:   "{n,spellout,%spellout-ordinal-plural-ablative}",
-			invalid: "{n,spellout,%spellout-ordinal-plural-ablativ}", invalidErrs: 1},
-		{name: "ordinal", locale: "fr",
+			invalid: "{n,spellout,%spellout-ordinal-plural-ablativ}", invalidErrs: 1,
+		},
+		{
+			name: "ordinal", locale: "fr",
 			valid:   "{n,ordinal,%digits-ordinal-feminine}",
-			invalid: "{n,ordinal,%digits-ordinal-feminin}", invalidErrs: 1},
-		{name: "duration", locale: "en",
+			invalid: "{n,ordinal,%digits-ordinal-feminin}", invalidErrs: 1,
+		},
+		{
+			name: "duration", locale: "en",
 			valid:   "{n,duration,%with-words}",
-			invalid: "{n,duration,%with-word}", invalidErrs: 1},
-		{name: "mixed", locale: "en",
+			invalid: "{n,duration,%with-word}", invalidErrs: 1,
+		},
+		{
+			name: "mixed", locale: "en",
 			valid: "{name} ran {d, number, ::measure-unit/length-kilometer}" +
 				" on {t, date, ::MMMMd} and came {p, ordinal,%digits-ordinal}," +
-				" {n, plural, one{# minute} other{{n, spellout,%spellout-cardinal} minutes}}" +
+				" {n, plural, one{# minute}" +
+				" other{{n, spellout,%spellout-cardinal} minutes}}" +
 				" ahead, {r, number, ::percent .0} faster.",
 			invalid: "{name} ran {d, number, ::measure-unit/length-kilometerz}" +
 				" on {t, date, ::MMMMd!} and came {p, ordinal, %digits-ordinal}," +
-				" {n, plural, one{# minute} other{{n, spellout,%spellout-cardinall} minutes}}" +
+				" {n, plural, one{# minute}" +
+				" other{{n, spellout,%spellout-cardinall} minutes}}" +
 				" ahead, {r, number, ::percent .0.0} faster.",
-			invalidErrs: 5},
+			invalidErrs: 5,
+		},
 	} {
 		b.Run(bb.name, func(b *testing.B) {
 			if bb.valid != "" {

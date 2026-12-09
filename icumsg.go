@@ -1103,12 +1103,12 @@ func startsQuote(b byte, pluralStyle bool) bool {
 }
 
 // consumeLiteral stops before the next unquoted brace.
-// It follows ICU's DOUBLE_OPTIONAL apostrophe mode: doubled apostrophes escape one,
-// while a single apostrophe quotes only syntax recognized by startsQuote.
+// It follows ICU's [DOUBLE_OPTIONAL] apostrophe mode: doubled apostrophes escape one,
+// while a single apostrophe [quotes] only syntax recognized by startsQuote.
 // Unlike ICU, it rejects unclosed quotes with ErrUnclosedQuote.
 //
-// See https://unicode-org.github.io/icu/userguide/format_parse/messages/#quotingescaping
-// and https://unicode-org.github.io/icu-docs/apidoc/released/icu4j/com/ibm/icu/text/MessagePattern.ApostropheMode.html
+// [DOUBLE_OPTIONAL]: https://unicode-org.github.io/icu-docs/apidoc/released/icu4j/com/ibm/icu/text/MessagePattern.ApostropheMode.html
+// [quotes]: https://unicode-org.github.io/icu/userguide/format_parse/messages/#quotingescaping
 func (t *Tokenizer) consumeLiteral(buffer []Token, pluralStyle bool) ([]Token, error) {
 	start := t.pos
 	inQuote := false

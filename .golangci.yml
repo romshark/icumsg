@@ -1,0 +1,29 @@
+version: "2"
+
+linters:
+  enable:
+    - errorlint
+    - gocritic
+    - godot
+    - lll
+    - misspell
+    - modernize
+    - perfsprint
+    - unconvert
+    - unparam
+    - usetesting
+  settings:
+    lll:
+      line-length: 90
+      tab-width: 4
+  exclusions:
+    rules:
+      # A comment that holds only a URL, or a doc link definition such as
+      # // [Annex C]: https://www.unicode.org/reports/tr35/#LocaleId_Canonicalization
+      - linters:
+          - lll
+        source: '^\s*// (\[[^\]]+\]: )?https?://\S+$'
+
+formatters:
+  enable:
+    - gofumpt
