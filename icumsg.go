@@ -162,12 +162,15 @@ type Token struct {
 }
 
 // Tokenizer splits messages into tokens. Its zero value is ready to use,
-// but not concurrently.
+// but not concurrently. A Tokenizer must not be copied after first use.
 type Tokenizer struct {
 	cardinal, ordinal plural.Categories
 	s                 string
 	pos               int
 	level             int // The nesting level of the current message.
+
+	// moreNames holds the option names after the first 8 in validateOptions.
+	moreNames map[string]struct{}
 }
 
 // MaxNestingLevel is the deepest option-message level, with the root at 0.
@@ -339,13 +342,28 @@ func (t *Tokenizer) consumeExpr(buffer []Token, pluralStyle bool) ([]Token, erro
 	return buffer, nil
 }
 
+// mayEndArgName marks the ASCII syntax and whitespace bytes, which end an
+// argName, and the bytes of non-ASCII runes, which need a closer look.
+var mayEndArgName = func() (t [256]bool) {
+	for b := range t {
+		r := rune(b)
+		t[b] = r >= utf8.RuneSelf ||
+			unicode.Is(unicode.Pattern_Syntax, r) || isWhitespace(r)
+	}
+	return t
+}()
+
 // indexOfArgNameEnd returns the first invalid ICU argName rune in s[i:].
 func indexOfArgNameEnd(s string, i int) int {
 	for j := i; j < len(s); {
-		r, size := rune(s[j]), 1
-		if r >= utf8.RuneSelf {
-			r, size = utf8.DecodeRuneInString(s[j:])
+		if !mayEndArgName[s[j]] {
+			j++
+			continue
 		}
+		if s[j] < utf8.RuneSelf {
+			return j
+		}
+		r, size := utf8.DecodeRuneInString(s[j:])
 		if unicode.Is(unicode.Pattern_Syntax, r) || isWhitespace(r) {
 			return j
 		}
@@ -918,7 +936,15 @@ func (t *Tokenizer) validateOptions(buffer []Token, bufIndex, startArg int) erro
 	// Track select names and normalized =n keys. Search the first eight
 	// linearly; most arguments fit, and this is faster than a map.
 	names := make([]string, 0, 8)
-	var moreNames map[string]struct{} // The names after the first 8.
+	defer func() {
+		// Keep a small map for the next call, but not its names,
+		// which hold on to t.s. Drop a large map to free its memory.
+		if len(t.moreNames) > 1024 {
+			t.moreNames = nil
+		} else {
+			clear(t.moreNames)
+		}
+	}()
 	for i := bufIndex; i < len(buffer); i++ {
 		opt := buffer[i]
 		switch opt.Type {
@@ -970,7 +996,7 @@ func (t *Tokenizer) validateOptions(buffer []Token, bufIndex, startArg int) erro
 			if opt.Type == TokenTypeOptionNumber {
 				name = explicitValueKey(name)
 			}
-			_, dup := moreNames[name]
+			_, dup := t.moreNames[name]
 			if dup || slices.Contains(names, name) {
 				t.pos = nameToken.IndexStart
 				return ErrDuplicateOption
@@ -978,10 +1004,10 @@ func (t *Tokenizer) validateOptions(buffer []Token, bufIndex, startArg int) erro
 			if len(names) < cap(names) {
 				names = append(names, name)
 			} else {
-				if moreNames == nil {
-					moreNames = make(map[string]struct{})
+				if t.moreNames == nil {
+					t.moreNames = make(map[string]struct{})
 				}
-				moreNames[name] = struct{}{}
+				t.moreNames[name] = struct{}{}
 			}
 			i = opt.IndexEnd // Skip contents.
 		}
