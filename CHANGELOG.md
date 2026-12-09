@@ -6,6 +6,10 @@ workflow publishes the section of a version as its GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- Add the package `icufmt`, whose `icufmt.Compile`, `icufmt.Message.Format` and `icufmt.Message.Append` format messages with the locale data of github.com/romshark/cldr.
+
 ## [0.6.0] - 2026-12-09
 
 Locales and plural rules of github.com/romshark/cldr, and style checks.

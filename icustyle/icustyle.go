@@ -49,6 +49,9 @@ var (
 )
 
 // StyleError reports an invalid argument style.
+// [github.com/romshark/icumsg/icufmt.Compile] also reports a style that it
+// can't format, with an Err that wraps
+// [github.com/romshark/icumsg/icufmt.ErrUnsupported].
 type StyleError struct {
 	TokenIndex int   // Index of the style token.
 	Err        error // ErrInvalidSkeleton, ErrUnknownRuleSet or ErrIgnoredRuleSet.
