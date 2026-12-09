@@ -272,6 +272,48 @@ func main() {
 }
 ```
 
+## Printing
+
+`icumsg.Printer` pretty-prints messages. `Indent` puts each option on its own line,
+and `SortOptions` sorts the options. Literal text stays as written,
+so the message still means the same.
+
+```go
+package main
+
+import (
+	"fmt"
+
+	"github.com/romshark/cldr/locale"
+	"github.com/romshark/icumsg"
+)
+
+func main() {
+	msg := `{gender,select,other{They have}female{She has}male{He has}} ` +
+		`{n,plural,other{# messages}one{one message}=0{no messages}}.`
+
+	var tokenizer icumsg.Tokenizer
+	tokens, err := tokenizer.Tokenize(locale.MustParse("en"), nil, msg)
+	if err != nil {
+		panic(err)
+	}
+
+	p := icumsg.Printer{Indent: "  ", SortOptions: true}
+	fmt.Println(p.Print(msg, tokens))
+
+	// output:
+	// {gender, select,
+	//   female {She has}
+	//   male {He has}
+	//   other {They have}
+	// } {n, plural,
+	//   =0 {no messages}
+	//   one {one message}
+	//   other {# messages}
+	// }.
+}
+```
+
 ## Formatting
 
 Package [icufmt](https://pkg.go.dev/github.com/romshark/icumsg/icufmt) formats

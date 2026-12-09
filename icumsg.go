@@ -1,4 +1,4 @@
-// Package icumsg tokenizes [ICU MessageFormat] 1.0 (ICU 4.8 and later),
+// Package icumsg tokenizes and prints [ICU MessageFormat] 1.0 (ICU 4.8 and later),
 // but not MessageFormat 2.0 ([UTS #35 Part 9]).
 //
 // [ICU MessageFormat]: https://unicode-org.github.io/icu/userguide/format_parse/messages/
@@ -273,7 +273,7 @@ type SelectOptions func(argName string) (
 
 // Tokenize resets the tokenizer and appends s's tokens to buffer. Token links
 // use indexes within s's tokens, so pass that subslice to [Token.String],
-// [Options], [Analyze], and [Errors] when buffer was non-empty:
+// [Options], [Analyze], [Errors], and [Printer.Print] when buffer was non-empty:
 //
 //	n := len(buffer)
 //	buffer, err = tokenizer.Tokenize(locale, buffer, s)

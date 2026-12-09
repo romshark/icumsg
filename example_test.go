@@ -208,3 +208,39 @@ func ExampleAnalyze() {
 	//  "varGender": option "unknown"
 	// completeness: 33.33%
 }
+
+func ExamplePrinter() {
+	msg := `{n,plural,offset:1 other{{host} invites {guest} and # others.}` +
+		` one{{host} invites {guest} and one other.}` +
+		` =1{{host} invites {guest} to` +
+		` {gender,select,other{their}male{his}female{her}} party.}` +
+		` =0{{host} has no guests.}} It's the {nth, selectordinal,` +
+		` other{#th} one{#st} two{#nd} few{#rd}} party on { day , date , long }.`
+
+	var tokenizer icumsg.Tokenizer
+	tokens, err := tokenizer.Tokenize(locale.MustParse("en"), nil, msg)
+	if err != nil {
+		fmt.Printf("ERR: at index %d: %v\n", tokenizer.Pos(), err)
+		os.Exit(1)
+	}
+
+	p := icumsg.Printer{Indent: "  ", SortOptions: true}
+	fmt.Println(p.Print(msg, tokens))
+
+	// output:
+	// {n, plural, offset:1
+	//   =0 {{host} has no guests.}
+	//   =1 {{host} invites {guest} to {gender, select,
+	//     female {her}
+	//     male {his}
+	//     other {their}
+	//   } party.}
+	//   one {{host} invites {guest} and one other.}
+	//   other {{host} invites {guest} and # others.}
+	// } It's the {nth, selectordinal,
+	//   one {#st}
+	//   two {#nd}
+	//   few {#rd}
+	//   other {#th}
+	// } party on {day, date, long}.
+}

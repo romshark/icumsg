@@ -2409,22 +2409,13 @@ func BenchmarkTokenize(b *testing.B) {
 	buffer := make([]icumsg.Token, 0, 64)
 	en := locale.MustParse("en")
 
-	// A select with 1,000 options plus other.
-	var manyOptions strings.Builder
-	manyOptions.Grow(len("{n, select,") + 1000*len(" o999{x}") + len(" other{x}}"))
-	manyOptions.WriteString("{n, select,")
-	for i := range 1000 {
-		fmt.Fprintf(&manyOptions, " o%d{x}", i)
-	}
-	manyOptions.WriteString(" other{x}}")
-
 	for _, input := range [...]string{
 		"Very small",
 		"Good morning {userName}, how are you?",
 		ReadFile[string](b, "testdata/lorem_ipsum.txt"),
 		ReadFile[string](b, "testdata/lorem_ipsum_args.icu.txt"),
 		ReadFile[string](b, "testdata/nested.icu.txt"),
-		manyOptions.String(),
+		manyOptions(1000),
 	} {
 		b.Run("", func(b *testing.B) {
 			for b.Loop() {
@@ -2437,4 +2428,15 @@ func BenchmarkTokenize(b *testing.B) {
 			}
 		})
 	}
+}
+
+// manyOptions returns a select with n options plus other.
+func manyOptions(n int) string {
+	var b strings.Builder
+	b.WriteString("{n, select,")
+	for i := range n {
+		fmt.Fprintf(&b, " o%d{x}", i)
+	}
+	b.WriteString(" other{x}}")
+	return b.String()
 }
