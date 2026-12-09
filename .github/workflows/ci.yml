@@ -6,13 +6,12 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - name: Install Go 1.27.1
-        uses: actions/setup-go@v7
-        with:
-          go-version: "1.27.1"
-          check-latest: true
       - name: Checkout repository
         uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
 
       # Test
       - name: Run tests with coverage
