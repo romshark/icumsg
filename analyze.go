@@ -242,8 +242,7 @@ func Analyze(
 		selectOptions, onIncomplete, onRejected)
 }
 
-// analyze is [Analyze] for the tokens in buffer[startIndex:endIndex].
-// cardinal and ordinal are the plural categories of the locale.
+// analyze is [Analyze] for buffer[startIndex:endIndex].
 func analyze(
 	startIndex, endIndex int,
 	src string,

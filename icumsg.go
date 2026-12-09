@@ -164,7 +164,7 @@ type Token struct {
 // Tokenizer splits messages into tokens. Its zero value is ready to use,
 // but not concurrently.
 type Tokenizer struct {
-	cardinal, ordinal plural.Categories // The plural categories of the locale.
+	cardinal, ordinal plural.Categories
 	s                 string
 	pos               int
 	level             int // The nesting level of the current message.

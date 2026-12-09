@@ -1,7 +1,5 @@
 module github.com/romshark/icumsg
 
-go 1.27.0
+go 1.27.5
 
-toolchain go1.27.1
-
-require github.com/romshark/cldr v0.2.0
+require github.com/romshark/cldr v0.3.0

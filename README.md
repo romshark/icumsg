@@ -230,3 +230,44 @@ func main() {
 	// completeness: 33.33%
 }
 ```
+
+## Style Checks
+
+Package [icustyle](https://pkg.go.dev/github.com/romshark/icumsg/icustyle) reports
+invalid number, date and time skeletons, and `spellout`, `ordinal` and `duration`
+rule sets that the locale lacks. ICU4C
+[silently replaces](https://github.com/unicode-org/icu/blob/release-78.3/icu4c/source/i18n/msgfmt.cpp#L1576-L1585)
+such a rule set with the default one.
+
+```go
+package main
+
+import (
+	"fmt"
+
+	"github.com/romshark/cldr/locale"
+	"github.com/romshark/icumsg"
+	"github.com/romshark/icumsg/icustyle"
+)
+
+func main() {
+	en := locale.MustParse("en")
+	msg := `{n, number, ::compact-shrt} {n, spellout, %spellout-ordinal}` +
+		` {n,ordinal,%digits-ordinal-feminine}`
+
+	var tokenizer icumsg.Tokenizer
+	tokens, err := tokenizer.Tokenize(en, nil, msg)
+	if err != nil {
+		panic(err)
+	}
+
+	for e := range icustyle.Errors(en, msg, tokens) {
+		fmt.Printf("%s: %v\n", tokens[e.TokenIndex].String(msg, tokens), e)
+	}
+
+	// output:
+	// ::compact-shrt: invalid skeleton
+	// %spellout-ordinal: ignored rule set
+	// %digits-ordinal-feminine: unknown rule set
+}
+```
