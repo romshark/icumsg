@@ -2,7 +2,9 @@ package icufmt_test
 
 import (
 	"errors"
+	"maps"
 	"math"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -31,6 +33,16 @@ type (
 	count  uint8
 )
 
+// argsOf returns args as [icufmt.Any] arguments, sorted by name.
+// The tests write args as maps for brevity.
+func argsOf(args map[string]any) []icufmt.Arg {
+	var list []icufmt.Arg
+	for _, name := range slices.Sorted(maps.Keys(args)) {
+		list = append(list, icufmt.Any(name, args[name]))
+	}
+	return list
+}
+
 func TestFormat(t *testing.T) {
 	t.Parallel()
 
@@ -38,10 +50,10 @@ func TestFormat(t *testing.T) {
 		t.Helper()
 		m, _, err := compile(t, loc, msg)
 		test.RequireNoErr(t, err, "%s: %s", loc, msg)
-		s, err := m.Format(args)
+		s, err := m.Format(argsOf(args)...)
 		test.RequireNoErr(t, err, "%s: %s", loc, msg)
 		test.RequireEqual(t, expect, s, "%s: %s %v", loc, msg, args)
-		b, err := m.Append([]byte("prefix:"), args)
+		b, err := m.Append([]byte("prefix:"), argsOf(args)...)
 		test.RequireNoErr(t, err, "%s: %s", loc, msg)
 		test.RequireEqual(t, "prefix:"+expect, string(b), "%s: %s %v", loc, msg, args)
 	}
@@ -156,6 +168,57 @@ func TestFormat(t *testing.T) {
 		map[string]any{"a": math.NaN(), "b": 1e20}, "NaN 100,000,000,000,000,000,000")
 }
 
+func TestArgs(t *testing.T) {
+	t.Parallel()
+
+	f := func(t *testing.T, msg, expect string, args ...icufmt.Arg) {
+		t.Helper()
+		m, _, err := compile(t, "en", msg)
+		test.RequireNoErr(t, err, msg)
+		s, err := m.Format(args...)
+		test.RequireNoErr(t, err, msg)
+		test.RequireEqual(t, expect, s, msg)
+	}
+	d := time.UnixMilli(1765000000000).In(time.FixedZone("", -8*3600))
+
+	f(t, "{name} {g, select, female{she} other{they}}", "Ann she",
+		icufmt.String("name", "Ann"), icufmt.String("g", "female"))
+	f(t, "{n} {n, plural, one{# item} other{# items}}", "1 1 item", icufmt.Int("n", 1))
+	f(t, "{n, number}", "-9,223,372,036,854,775,808", icufmt.Int64("n", math.MinInt64))
+	f(t, "{n, ordinal}", "18,446,744,073,709,551,615th",
+		icufmt.Uint64("n", math.MaxUint64))
+	f(t, "{n, number, percent} {n, spellout}", "25% zero point two five",
+		icufmt.Float64("n", 0.25))
+	f(t, "{d, date, long} {d, time, full}", "December 5, 2025 9:46:40\u202fPM GMT-08:00",
+		icufmt.Time("d", d))
+	f(t, "{n} {g, select, male{he} other{they}}", "0.1 he",
+		icufmt.Any("n", float32(0.1)), icufmt.Any("g", gender("male")))
+	f(t, "{n}", "1", icufmt.Int("n", 1), icufmt.Int("n", 2))
+	f(t, "{n}", "1", icufmt.String("m", "x"), icufmt.Int("n", 1))
+
+	e := func(t *testing.T, msg string, expect icufmt.ArgError, args ...icufmt.Arg) {
+		t.Helper()
+		m, _, err := compile(t, "en", msg)
+		test.RequireNoErr(t, err, msg)
+		_, err = m.Format(args...)
+		var ae icufmt.ArgError
+		test.RequireTrue(t, errors.As(err, &ae), msg)
+		test.RequireEqual(t, expect, ae, msg)
+	}
+	missing := icufmt.ArgError{Name: "n", Err: icufmt.ErrMissingArg}
+	wrongType := icufmt.ArgError{Name: "n", Err: icufmt.ErrArgType}
+
+	e(t, "{n}", missing)
+	e(t, "{n}", missing, icufmt.Int("m", 1))
+	e(t, "{n}", wrongType, icufmt.Time("n", d))
+	e(t, "{n}", wrongType, icufmt.Any("n", true))
+	e(t, "{n, number}", wrongType, icufmt.String("n", "1"))
+	e(t, "{n, date}", wrongType, icufmt.Int("n", 1))
+	e(t, "{n, plural, other{#}}", wrongType, icufmt.String("n", "1"))
+	e(t, "{n, select, other{x}}", wrongType, icufmt.Int("n", 1))
+	e(t, "{n, spellout}", wrongType, icufmt.Any("n", []byte("1")))
+}
+
 func TestCompileErrors(t *testing.T) {
 	t.Parallel()
 
@@ -200,7 +263,7 @@ func TestFormatErrors(t *testing.T) {
 		t.Helper()
 		m, _, err := compile(t, "en", msg)
 		test.RequireNoErr(t, err, msg)
-		s, err := m.Format(args)
+		s, err := m.Format(argsOf(args)...)
 		test.RequireEqual(t, "", s, msg)
 		var e icufmt.ArgError
 		test.RequireTrue(t, errors.As(err, &e), msg)
@@ -210,7 +273,7 @@ func TestFormatErrors(t *testing.T) {
 		// Append leaves dst as it was, even after writing part of the message.
 		dst := make([]byte, len("prefix:"), 64)
 		copy(dst, "prefix:")
-		b, err := m.Append(dst, args)
+		b, err := m.Append(dst, argsOf(args)...)
 		test.RequireErrIs(t, expect.Err, err, msg)
 		test.RequireEqual(t, "prefix:", string(b), msg)
 		test.RequireEqual(t, cap(dst), cap(b), msg)
@@ -254,13 +317,13 @@ func TestAppendAllocs(t *testing.T) {
 			" {d, number, ::measure-unit/length-kilometer} on {t, date, ::MMMMd},"+
 			" {p, ordinal}, {p, spellout}, {g, select, female{she} other{they}}")
 	test.RequireNoErr(t, err)
-	args := map[string]any{
-		"name": "Ann", "n": 1234, "d": 42.195, "t": time.UnixMilli(1765000000000).UTC(),
-		"p": 3, "g": "female",
-	}
+	name, n, d, tm, p, g := "Ann", 1234, 42.195, time.UnixMilli(1765000000000).UTC(), 3,
+		"female"
 	buf := make([]byte, 0, 256)
 	allocs := testing.AllocsPerRun(100, func() {
-		buf, err = m.Append(buf[:0], args)
+		buf, err = m.Append(buf[:0],
+			icufmt.String("name", name), icufmt.Int("n", n), icufmt.Float64("d", d),
+			icufmt.Time("t", tm), icufmt.Int("p", p), icufmt.String("g", g))
 	})
 	test.RequireNoErr(t, err)
 	test.RequireEqual(t, 0.0, allocs)
@@ -278,7 +341,7 @@ func TestFormatConcurrent(t *testing.T) {
 	for range 8 {
 		wg.Go(func() {
 			for range 100 {
-				s, err := m.Format(map[string]any{"n": 1, "d": d})
+				s, err := m.Format(icufmt.Int("n", 1), icufmt.Time("d", d))
 				test.RequireNoErr(t, err)
 				test.RequireEqual(t, "1 item Dec 6, 2025 one", s)
 			}
@@ -313,10 +376,11 @@ func BenchmarkFormat(b *testing.B) {
 	} {
 		m, _, err := compile(b, bb.locale, bb.msg)
 		test.RequireNoErr(b, err)
+		args := argsOf(bb.args)
 		b.Run(bb.name+"/Format", func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				if _, err := m.Format(bb.args); err != nil {
+				if _, err := m.Format(args...); err != nil {
 					b.Fatal(err)
 				}
 			}
@@ -325,7 +389,7 @@ func BenchmarkFormat(b *testing.B) {
 			b.ReportAllocs()
 			var buf []byte
 			for b.Loop() {
-				if buf, err = m.Append(buf[:0], bb.args); err != nil {
+				if buf, err = m.Append(buf[:0], args...); err != nil {
 					b.Fatal(err)
 				}
 			}
@@ -360,13 +424,13 @@ func FuzzFormat(f *testing.F) {
 		}
 		// Give every argument a value of each type in turn.
 		for _, v := range []any{3, -1.5, "x", time.UnixMilli(0).UTC()} {
-			args := map[string]any{}
+			var args []icufmt.Arg
 			for _, tok := range tokens {
 				if tok.Type == icumsg.TokenTypeArgName {
-					args[tok.String(msg, tokens)] = v
+					args = append(args, icufmt.Any(tok.String(msg, tokens), v))
 				}
 			}
-			_, err := m.Format(args)
+			_, err := m.Format(args...)
 			var e icufmt.ArgError
 			if err != nil && !errors.As(err, &e) {
 				t.Fatalf("Format: %v", err)

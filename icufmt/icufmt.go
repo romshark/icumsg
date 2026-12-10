@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -45,8 +44,7 @@ func (e ArgError) Unwrap() error { return e.Err }
 
 // Message is a compiled message. It's safe for concurrent use.
 type Message struct {
-	nodes   []node
-	decimal numFormat
+	nodes []node
 }
 
 // Compile returns the message src in the locale of tag.
@@ -72,21 +70,22 @@ func Compile(tag locale.Tag, src string, tokens []icumsg.Token) (*Message, error
 	if err != nil {
 		return nil, err
 	}
-	return &Message{nodes: nodes, decimal: c.decimal}, nil
+	return &Message{nodes: nodes}, nil
 }
 
-// Format returns the message with the values of args. It fails with an
-// [ArgError] if an argument is missing or has a value of the wrong type.
+// Format returns the message with args. It fails with an [ArgError]
+// if an argument is missing or has a value of the wrong type.
 // For a missing argument, ICU's [MessageFormat] [writes {name}] instead.
+// If two args have the same name, the first one counts.
 //
-// args holds the arguments by name. A numbered argument, such as {0},
-// takes the name "0". The values have these types:
+// A numbered argument, such as {0}, takes the name "0".
+// The arguments take these values:
 //   - number, plural, selectordinal, spellout, ordinal and duration:
-//     an integer or floating-point type
-//   - date and time: [time.Time], written in its location
-//   - select: a type whose underlying type is string
+//     a number from [Int], [Int64], [Uint64] or [Float64]
+//   - date and time: a [Time], written in its location
+//   - select: a [String]
 //   - an argument without a type, such as {name}: a string or a number.
-//     Use {name, date, short} for a [time.Time].
+//     Use {name, date, short} for a time.
 //
 // Numbers group digits by the minimum grouping digits of the locale,
 // such as 1234 in es. Except with skeletons, ICU [ignores them] and writes 1.234.
@@ -97,8 +96,8 @@ func Compile(tag locale.Tag, src string, tokens []icumsg.Token) (*Message, error
 // [MessageFormat]: https://unicode-org.github.io/icu-docs/apidoc/released/icu4c/classicu_1_1MessageFormat.html
 // [writes {name}]: https://github.com/unicode-org/icu/blob/release-78.3/icu4c/source/i18n/msgfmt.cpp#L1071-L1073
 // [ignores them]: https://unicode-org.github.io/icu-docs/apidoc/released/icu4c/classicu_1_1DecimalFormat.html#a670067bae056acfaf1c1eb48ece23dfc
-func (m *Message) Format(args map[string]any) (string, error) {
-	b, err := m.Append(nil, args)
+func (m *Message) Format(args ...Arg) (string, error) {
+	b, err := m.Append(nil, args...)
 	if err != nil {
 		return "", err
 	}
@@ -107,8 +106,9 @@ func (m *Message) Format(args map[string]any) (string, error) {
 
 // Append is like [Message.Format], but appends to dst and returns the extended buffer.
 // On error, it returns dst with its length unchanged.
-func (m *Message) Append(dst []byte, args map[string]any) ([]byte, error) {
-	b, err := appendNodes(dst, m.nodes, state{args: args, decimal: m.decimal})
+// Once dst has grown, Append doesn't allocate.
+func (m *Message) Append(dst []byte, args ...Arg) ([]byte, error) {
+	b, err := appendNodes(dst, m.nodes, state{args: args})
 	if err != nil {
 		return dst, err
 	}
@@ -136,7 +136,7 @@ func (c *compiler) message(i, end int, pluralStyle bool) ([]node, error) {
 		var err error
 		switch t := c.tokens[i]; t.Type {
 		case icumsg.TokenTypeLiteral:
-			nodes = appendLiteral(nodes, c.text(i), pluralStyle)
+			nodes = c.appendLiteral(nodes, c.text(i), pluralStyle)
 			i++
 			continue
 		case icumsg.TokenTypeSimpleArg:
@@ -159,9 +159,9 @@ func (c *compiler) message(i, end int, pluralStyle bool) ([]node, error) {
 	return nodes, nil
 }
 
-// appendLiteral appends the nodes of the literal s. Its apostrophes follow
-// the DOUBLE_OPTIONAL mode, as in [icumsg.Tokenizer.Tokenize].
-func appendLiteral(nodes []node, s string, pluralStyle bool) []node {
+// appendLiteral appends the nodes of the literal s.
+// Its apostrophes follow the DOUBLE_OPTIONAL mode, as in [icumsg.Tokenizer.Tokenize].
+func (c *compiler) appendLiteral(nodes []node, s string, pluralStyle bool) []node {
 	if strings.IndexByte(s, '\'') < 0 && (!pluralStyle || strings.IndexByte(s, '#') < 0) {
 		return append(nodes, text(s))
 	}
@@ -187,7 +187,7 @@ func appendLiteral(nodes []node, s string, pluralStyle bool) []node {
 				nodes = append(nodes, text(b))
 				b = b[:0]
 			}
-			nodes = append(nodes, pound{})
+			nodes = append(nodes, pound{c.decimal})
 		default:
 			b = append(b, s[i])
 		}
@@ -434,21 +434,43 @@ func (c *compiler) selectArg(i int) (node, error) {
 	return a, nil
 }
 
-// state is the state of [Message.Format].
+// state is the state of [Message.Append].
 type state struct {
-	args    map[string]any
-	decimal numFormat
-	pound   num // The plural number minus the offset.
+	args  []Arg
+	pound num // The plural number minus the offset.
 }
 
-type node interface {
-	appendTo(dst []byte, s state) ([]byte, error)
+// arg returns the value of the argument name.
+func (s *state) arg(name string) (value, bool) {
+	for i := range s.args {
+		if s.args[i].name == name {
+			return s.args[i].v, true
+		}
+	}
+	return value{}, false
 }
 
+// node is a text, pound, *simpleArg, *pluralArg or *selectArg.
+type node any
+
+// appendNodes switches on the node types instead of calling an interface method,
+// which would move the args of [Message.Append] to the heap.
 func appendNodes(dst []byte, nodes []node, s state) ([]byte, error) {
 	var err error
 	for _, n := range nodes {
-		if dst, err = n.appendTo(dst, s); err != nil {
+		switch n := n.(type) {
+		case text:
+			dst = append(dst, n...)
+		case pound:
+			dst, _ = s.pound.appendTo(dst, n.f)
+		case *simpleArg:
+			dst, err = n.appendTo(dst, &s)
+		case *pluralArg:
+			dst, err = n.appendTo(dst, s)
+		case *selectArg:
+			dst, err = n.appendTo(dst, s)
+		}
+		if err != nil {
 			return dst, err
 		}
 	}
@@ -457,25 +479,16 @@ func appendNodes(dst []byte, nodes []node, s state) ([]byte, error) {
 
 type text string
 
-func (t text) appendTo(dst []byte, _ state) ([]byte, error) {
-	return append(dst, t...), nil
-}
-
 // pound is an unquoted # in a plural or selectordinal option.
-type pound struct{}
-
-func (pound) appendTo(dst []byte, s state) ([]byte, error) {
-	dst, _ = s.pound.appendTo(dst, s.decimal)
-	return dst, nil
-}
+type pound struct{ f numFormat }
 
 type simpleArg struct {
 	name string
 	f    formatter
 }
 
-func (a *simpleArg) appendTo(dst []byte, s state) ([]byte, error) {
-	v, ok := s.args[a.name]
+func (a *simpleArg) appendTo(dst []byte, s *state) ([]byte, error) {
+	v, ok := s.arg(a.name)
 	if !ok {
 		return dst, ArgError{a.name, ErrMissingArg}
 	}
@@ -501,17 +514,16 @@ type pluralOption struct {
 }
 
 func (p *pluralArg) appendTo(dst []byte, s state) ([]byte, error) {
-	v, ok := s.args[p.name]
+	x, ok := s.arg(p.name)
 	if !ok {
 		return dst, ArgError{p.name, ErrMissingArg}
 	}
-	x, ok := numOf(reflect.ValueOf(v))
-	if !ok {
+	if !x.isNum() {
 		return dst, ArgError{p.name, ErrArgType}
 	}
-	s.pound = x
+	s.pound = x.num
 	if p.offset != 0 {
-		s.pound = num{kind: reflect.Float64, f: x.float() - p.offset}
+		s.pound = floatNum(x.float() - p.offset)
 	}
 	return appendNodes(dst, p.choose(dst, x.float(), s.pound), s)
 }
@@ -565,17 +577,16 @@ type selectOption struct {
 }
 
 func (a *selectArg) appendTo(dst []byte, s state) ([]byte, error) {
-	v, ok := s.args[a.name]
+	v, ok := s.arg(a.name)
 	if !ok {
 		return dst, ArgError{a.name, ErrMissingArg}
 	}
-	rv := reflect.ValueOf(v)
-	if rv.Kind() != reflect.String {
+	if v.kind != kindString {
 		return dst, ArgError{a.name, ErrArgType}
 	}
-	msg, key := a.other, rv.String()
+	msg := a.other
 	for _, o := range a.options {
-		if o.key == key {
+		if o.key == v.str {
 			msg = o.msg
 			break
 		}
@@ -586,7 +597,7 @@ func (a *selectArg) appendTo(dst []byte, s state) ([]byte, error) {
 // formatter formats the values of a simple argument.
 type formatter interface {
 	// append reports false if v has the wrong type.
-	append(dst []byte, v any) ([]byte, bool)
+	append(dst []byte, v value) ([]byte, bool)
 }
 
 // numFormat is a [number.Format] or a [unit.Format].
@@ -599,17 +610,15 @@ type numFormat interface {
 // anyFormat formats arguments without a type.
 type anyFormat struct{ decimal numFormat }
 
-func (f anyFormat) append(dst []byte, v any) ([]byte, bool) {
-	rv := reflect.ValueOf(v)
-	if rv.Kind() == reflect.String {
-		return append(dst, rv.String()...), true
+func (f anyFormat) append(dst []byte, v value) ([]byte, bool) {
+	switch {
+	case v.kind == kindString:
+		return append(dst, v.str...), true
+	case v.isNum():
+		dst, _ = v.appendTo(dst, f.decimal)
+		return dst, true
 	}
-	x, ok := numOf(rv)
-	if !ok {
-		return dst, false
-	}
-	dst, _ = x.appendTo(dst, f.decimal)
-	return dst, true
+	return dst, false
 }
 
 type numberFormat struct {
@@ -619,38 +628,35 @@ type numberFormat struct {
 	decimal bool
 }
 
-func (f numberFormat) append(dst []byte, v any) ([]byte, bool) {
-	x, ok := numOf(reflect.ValueOf(v))
-	if !ok {
+func (f numberFormat) append(dst []byte, v value) ([]byte, bool) {
+	if !v.isNum() {
 		return dst, false
 	}
-	dst, _ = x.appendTo(dst, f.f)
+	dst, _ = v.appendTo(dst, f.f)
 	return dst, true
 }
 
 type dateFormat struct{ f datetime.Format }
 
-func (f dateFormat) append(dst []byte, v any) ([]byte, bool) {
-	t, ok := v.(time.Time)
-	if !ok {
+func (f dateFormat) append(dst []byte, v value) ([]byte, bool) {
+	if v.kind != kindTime {
 		return dst, false
 	}
-	return f.f.Append(dst, t), true
+	return f.f.Append(dst, v.time()), true
 }
 
 type spelloutFormat struct{ f spellout.Format }
 
-func (f spelloutFormat) append(dst []byte, v any) ([]byte, bool) {
-	x, ok := numOf(reflect.ValueOf(v))
-	switch {
-	case !ok:
-		return dst, false
-	case x.kind == reflect.Int64:
-		return f.f.AppendInt(dst, x.i), true
-	case x.kind == reflect.Uint64:
-		return f.f.AppendUint(dst, x.u), true
+func (f spelloutFormat) append(dst []byte, v value) ([]byte, bool) {
+	switch v.kind {
+	case kindInt:
+		return f.f.AppendInt(dst, int64(v.bits)), true
+	case kindUint:
+		return f.f.AppendUint(dst, v.bits), true
+	case kindFloat:
+		return f.f.AppendFloat(dst, v.float()), true
 	}
-	return f.f.AppendFloat(dst, x.f), true
+	return dst, false
 }
 
 type ordinalFormat struct {
@@ -658,67 +664,23 @@ type ordinalFormat struct {
 	decimal numFormat // For the floats that f can't take.
 }
 
-func (f ordinalFormat) append(dst []byte, v any) ([]byte, bool) {
-	x, ok := numOf(reflect.ValueOf(v))
-	switch {
-	case !ok:
+func (f ordinalFormat) append(dst []byte, v value) ([]byte, bool) {
+	switch v.kind {
+	case kindInt:
+		return f.f.AppendInt(dst, int64(v.bits)), true
+	case kindUint:
+		return f.f.AppendUint(dst, v.bits), true
+	case kindFloat:
+	default:
 		return dst, false
-	case x.kind == reflect.Int64:
-		return f.f.AppendInt(dst, x.i), true
-	case x.kind == reflect.Uint64:
-		return f.f.AppendUint(dst, x.u), true
 	}
-	switch r := math.RoundToEven(x.f); {
+	x := v.float()
+	switch r := math.RoundToEven(x); {
 	case math.MinInt64 <= r && r < math.MaxInt64:
 		return f.f.AppendInt(dst, int64(r)), true
 	case 0 < r && r < math.MaxUint64:
 		return f.f.AppendUint(dst, uint64(r)), true
 	}
-	dst, _ = f.decimal.AppendFloat(dst, x.f) // NaN, ±Inf and very large numbers.
+	dst, _ = f.decimal.AppendFloat(dst, x) // NaN, ±Inf and very large numbers.
 	return dst, true
-}
-
-// num is a number argument.
-type num struct {
-	kind reflect.Kind // Int64, Uint64 or Float64.
-	i    int64
-	u    uint64
-	f    float64
-}
-
-func numOf(v reflect.Value) (num, bool) {
-	switch v.Kind() {
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		return num{kind: reflect.Int64, i: v.Int()}, true
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
-		reflect.Uintptr:
-		return num{kind: reflect.Uint64, u: v.Uint()}, true
-	case reflect.Float32:
-		// Take the shortest decimal of the float32, such as 0.1 for float32(0.1).
-		f := parseFloat(strconv.FormatFloat(v.Float(), 'g', -1, 32))
-		return num{kind: reflect.Float64, f: f}, true
-	case reflect.Float64:
-		return num{kind: reflect.Float64, f: v.Float()}, true
-	}
-	return num{}, false
-}
-
-func (n num) float() float64 {
-	switch n.kind {
-	case reflect.Int64:
-		return float64(n.i)
-	case reflect.Uint64:
-		return float64(n.u)
-	}
-	return n.f
-}
-
-func (n num) appendTo(dst []byte, f numFormat) ([]byte, plural.Operands) {
-	switch n.kind {
-	case reflect.Int64:
-		return f.AppendInt(dst, n.i)
-	case reflect.Uint64:
-		return f.AppendUint(dst, n.u)
-	}
-	return f.AppendFloat(dst, n.f)
 }

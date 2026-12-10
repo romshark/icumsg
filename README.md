@@ -347,7 +347,8 @@ func main() {
 	}
 
 	for _, place := range []int{1, 2, 23} {
-		s, err := m.Format(map[string]any{"name": "Ann", "place": place, "n": 1234})
+		s, err := m.Format(icufmt.String("name", "Ann"),
+			icufmt.Int("place", place), icufmt.Int("n", 1234))
 		if err != nil {
 			panic(err)
 		}
@@ -359,4 +360,11 @@ func main() {
 	// Ann came 2nd of 1,234 runners.
 	// Ann came 23rd of 1,234 runners.
 }
+```
+
+With a reused buffer, `Message.Append` doesn't allocate:
+
+```go
+b, err = m.Append(b[:0], icufmt.String("name", "Ann"),
+	icufmt.Int("place", place), icufmt.Int("n", 1234))
 ```

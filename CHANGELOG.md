@@ -8,7 +8,7 @@ workflow publishes the section of a version as its GitHub release notes.
 
 ### Added
 
-- Add the package `icufmt`, whose `icufmt.Compile`, `icufmt.Message.Format` and `icufmt.Message.Append` format messages with the locale data of github.com/romshark/cldr.
+- Add the package `icufmt`, whose `icufmt.Compile`, `icufmt.Message.Format` and `icufmt.Message.Append` format messages with the locale data of github.com/romshark/cldr. They take typed arguments, such as `icufmt.Int("n", 3)`, and `icufmt.Message.Append` doesn't allocate once its buffer has grown.
 - Add `icumsg.Printer`, whose `icumsg.Printer.Print` and `icumsg.Printer.Append` pretty-print messages. `Indent` puts each option on its own line, and `SortOptions` sorts the options. Literal text stays as written.
 
 ### Changed
