@@ -6,6 +6,10 @@ workflow publishes the section of a version as its GitHub release notes.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-10
+
+Message formatting, pretty-printing and a faster tokenizer.
+
 ### Added
 
 - Add the package `icufmt`, whose `icufmt.Compile`, `icufmt.Message.Format` and `icufmt.Message.Append` format messages with the locale data of github.com/romshark/cldr. They take typed arguments, such as `icufmt.Int("n", 3)`, and `icufmt.Message.Append` doesn't allocate once its buffer has grown.
@@ -13,7 +17,7 @@ workflow publishes the section of a version as its GitHub release notes.
 
 ### Changed
 
-- Speed up `icumsg.Tokenizer.Tokenize` by up to 62%. A reused `icumsg.Tokenizer` no longer allocates for arguments with more than 8 options, so it must not be copied after first use.
+- Speed up `icumsg.Tokenizer.Tokenize` by up to 60%. A reused `icumsg.Tokenizer` no longer allocates for arguments with more than 8 options, so it must not be copied after first use.
 
 ## [0.6.0] - 2026-12-09
 
@@ -143,7 +147,8 @@ First release, with plural rules generated from CLDR 47.
 
 - Add `icumsg.Tokenizer`, which splits ICU messages into tokens and checks plural options against the plural rules of the locale, `icumsg.Options`, which iterates over the options of an argument, and `icumsg.Completeness`, which reports incomplete and rejected select, plural and selectordinal options.
 
-[Unreleased]: https://github.com/romshark/icumsg/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/romshark/icumsg/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/romshark/icumsg/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/romshark/icumsg/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/romshark/icumsg/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/romshark/icumsg/compare/v0.3.3...v0.4.0
