@@ -6,6 +6,14 @@ workflow publishes the section of a version as its GitHub release notes.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-13
+
+Faster tokenization and style checks with github.com/romshark/cldr v0.3.1.
+
+### Changed
+
+- Speed up `icumsg.Tokenizer.Tokenize` by up to 48% for short messages and `icustyle.Errors` by up to 21%, and drop the work at init of the github.com/romshark/cldr packages that `icufmt` imports, which took about 40 µs and 49 allocations.
+
 ## [0.7.0] - 2026-12-10
 
 Message formatting, pretty-printing and a faster tokenizer.
@@ -147,7 +155,8 @@ First release, with plural rules generated from CLDR 47.
 
 - Add `icumsg.Tokenizer`, which splits ICU messages into tokens and checks plural options against the plural rules of the locale, `icumsg.Options`, which iterates over the options of an argument, and `icumsg.Completeness`, which reports incomplete and rejected select, plural and selectordinal options.
 
-[Unreleased]: https://github.com/romshark/icumsg/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/romshark/icumsg/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/romshark/icumsg/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/romshark/icumsg/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/romshark/icumsg/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/romshark/icumsg/compare/v0.4.0...v0.5.0
