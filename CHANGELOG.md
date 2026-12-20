@@ -6,6 +6,10 @@ workflow publishes the section of a version as its GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-20
+
+Number and date patterns, more date skeleton fields, and number pattern checks.
+
 ### Added
 
 - Format date and time skeletons with the fields Q, q, w, W, Y, D, F, b, Z, X, x, V, g, A, e and c, and with fields longer than TR35 defines, such as GGGGGG, in `icufmt.Compile` with github.com/romshark/cldr v0.6.0, such as 4th quarter 2025 for ::yQQQQ in en. They used to fail with `icufmt.ErrUnsupported`.
@@ -162,7 +166,8 @@ First release, with plural rules generated from CLDR 47.
 
 - Add `icumsg.Tokenizer`, which splits ICU messages into tokens and checks plural options against the plural rules of the locale, `icumsg.Options`, which iterates over the options of an argument, and `icumsg.Completeness`, which reports incomplete and rejected select, plural and selectordinal options.
 
-[Unreleased]: https://github.com/romshark/icumsg/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/romshark/icumsg/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/romshark/icumsg/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/romshark/icumsg/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/romshark/icumsg/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/romshark/icumsg/compare/v0.5.0...v0.6.0
