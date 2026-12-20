@@ -1,2 +1,4 @@
 github.com/romshark/cldr v0.3.1 h1:O2PCGfTWSQwjaYwmohrFISxUKaDbCTYt0DkhsGu00GY=
 github.com/romshark/cldr v0.3.1/go.mod h1:VS4Qz0cBl1XGxyz55GAbDVppUCgPlcO9SpgVDllkSmI=
+github.com/romshark/cldr v0.6.0 h1:zvDSzC9XKXH8B/VxtVcdgI74AC+jA5aQSGPb2D1OQ2w=
+github.com/romshark/cldr v0.6.0/go.mod h1:VS4Qz0cBl1XGxyz55GAbDVppUCgPlcO9SpgVDllkSmI=

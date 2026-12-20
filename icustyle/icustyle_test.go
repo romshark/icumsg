@@ -52,6 +52,8 @@ func TestErrors(t *testing.T) {
 		"{n, number, ::measure-unit/length-meter per-measure-unit/duration-second}")
 	f(t, "en", "{d, date, ::yMMMd}")
 	f(t, "en", "{t, time, ::jmm}")
+	f(t, "en", "{d, date, ::yMMMdw} {d, date, ::yQQQ} {d, date, ::yMMMdq}")
+	f(t, "en", "{d, date, ::GGGGGG}")
 	f(t, "en", "{n,spellout,%spellout-ordinal}")
 	f(t, "en", "{n, spellout,%spellout-ordinal}")
 	f(t, "de", "{n,spellout,%spellout-cardinal-feminine}")
@@ -69,8 +71,7 @@ func TestErrors(t *testing.T) {
 	f(t, "en", "{n, number, ::currency/XYZ}")
 	f(t, "en", "{n, number, ::unit/meter usage/road}")
 	f(t, "en", "{n, number, ::rounding-mode-unnecessary}")
-	f(t, "en", "{d, date, ::yMMMdw} {d, date, ::yQQQ} {d, date, ::yMMMdq}")
-	f(t, "en", "{t, time, ::Cmm} {d, date, ::GGGGGG}")
+	f(t, "en", "{t, time, ::Cmm}")
 
 	f(t, "en", "{n, number, ::compact-shrt}", invalid("::compact-shrt"))
 	f(t, "en", "{n, number, ::currency/EURO}", invalid("::currency/EURO"))
@@ -168,7 +169,7 @@ func BenchmarkErrors(b *testing.B) {
 		},
 		{
 			name: "date unsupported", locale: "en",
-			valid: "{d, date, ::yMMMdw}",
+			valid: "{t, time, ::Cmm}",
 		},
 		{
 			name: "spellout", locale: "en",

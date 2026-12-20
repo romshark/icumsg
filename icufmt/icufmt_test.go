@@ -94,6 +94,9 @@ func TestFormat(t *testing.T) {
 	f(t, "en", "{d, date, long} {d, time, full}",
 		map[string]any{"d": d.In(time.FixedZone("", -8*3600))},
 		"December 5, 2025 9:46:40\u202fPM GMT-08:00")
+	f(t, "en", "{d, date, ::yQQQQ} | {d, date, ::yMMMdw} | {d, time, ::hmB}",
+		map[string]any{"d": d},
+		"4th quarter 2025 | Dec 6, 2025 (week: 49) | 5:46 in the morning")
 
 	f(t, "en", "{n, spellout} | {n,spellout,%spellout-ordinal} | {n, ordinal}"+
 		" | {n, duration} | {n,duration,%with-words}", n(62),
@@ -253,7 +256,7 @@ func TestCompileErrors(t *testing.T) {
 	f(t, "{n, number, ::unit/kilosecond}", "::unit/kilosecond", icufmt.ErrUnsupported)
 	f(t, "{n, number, ::rounding-mode-unnecessary}", "::rounding-mode-unnecessary",
 		icufmt.ErrUnsupported)
-	f(t, "{x, select, other{{d, date, ::yQQQ}}}", "::yQQQ", datetime.ErrUnsupported)
+	f(t, "{x, select, other{{t, time, ::Cmm}}}", "::Cmm", datetime.ErrUnsupported)
 }
 
 func TestFormatErrors(t *testing.T) {

@@ -6,6 +6,10 @@ workflow publishes the section of a version as its GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- Format date and time skeletons with the fields Q, q, w, W, Y, D, F, b, Z, X, x, V, g, A, e and c, and with fields longer than TR35 defines, such as GGGGGG, in `icufmt.Compile` with github.com/romshark/cldr v0.6.0, such as 4th quarter 2025 for ::yQQQQ in en. They used to fail with `icufmt.ErrUnsupported`.
+
 ## [0.7.1] - 2026-12-13
 
 Faster tokenization and style checks with github.com/romshark/cldr v0.3.1.
