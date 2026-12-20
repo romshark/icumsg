@@ -9,6 +9,9 @@ workflow publishes the section of a version as its GitHub release notes.
 ### Added
 
 - Format date and time skeletons with the fields Q, q, w, W, Y, D, F, b, Z, X, x, V, g, A, e and c, and with fields longer than TR35 defines, such as GGGGGG, in `icufmt.Compile` with github.com/romshark/cldr v0.6.0, such as 4th quarter 2025 for ::yQQQQ in en. They used to fail with `icufmt.ErrUnsupported`.
+- Format number, date and time patterns, such as {n, number, #,##0.00} and {d, date, yyyy-MM-dd}, in `icufmt.Compile` with github.com/romshark/cldr v0.6.0. They used to fail with `icufmt.ErrUnsupported`, and still do for patterns that cldr can't format, such as ¤#,##0 ¤¤ and y-ii. A pattern includes the whitespace around it, so {n, number, 0.0} writes " 2.0" for 2. Number patterns select plural options by their output, as the style integer does.
+- Match style keywords regardless of case in `icufmt.Compile`, such as INTEGER in {n, number, INTEGER}.
+- Add `icustyle.ErrInvalidPattern`, which `icustyle.Errors` reports for number patterns that ICU4C rejects, such as 0# and #,##0,.
 
 ## [0.7.1] - 2026-12-13
 

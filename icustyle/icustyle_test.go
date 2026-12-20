@@ -38,6 +38,9 @@ func TestErrors(t *testing.T) {
 	invalid := func(style string) styleError {
 		return styleError{style, icustyle.ErrInvalidSkeleton}
 	}
+	invalidPattern := func(style string) styleError {
+		return styleError{style, icustyle.ErrInvalidPattern}
+	}
 	unknown := func(style string) styleError {
 		return styleError{style, icustyle.ErrUnknownRuleSet}
 	}
@@ -62,16 +65,21 @@ func TestErrors(t *testing.T) {
 	f(t, "en", "{n,duration,%with-words}")
 	f(t, "en", "{n, spellout} {n, ordinal} {n, duration} {n, number, integer}")
 	f(t, "en", "{d, date, short} {d, time, full} {n, number, percent}")
+	f(t, "en", "{n, number, #,##0.00} {n, number, 0.###E0;(0.###E0)} {n, number, short}")
+	f(t, "en", "{n, number, INTEGER} {n, number, '0#'0}")
+	// The pad character is the space before }.
+	f(t, "en", "{n, number,0* }")
 
 	// Unchecked.
-	f(t, "en", "{n, number, #,##0.00} {d, date, yyyy-MM-dd}")
+	f(t, "en", "{d, date, yyyy-MM-dd} {d, date, y-ii} {d, date, percent}")
 	f(t, "en", "{n, number, ::unit/kilosecond} {n, number, ::unit/meterz}")
 
-	// cldr can't format these valid skeletons.
+	// cldr can't format these valid skeletons and patterns.
 	f(t, "en", "{n, number, ::currency/XYZ}")
 	f(t, "en", "{n, number, ::unit/meter usage/road}")
 	f(t, "en", "{n, number, ::rounding-mode-unnecessary}")
 	f(t, "en", "{t, time, ::Cmm}")
+	f(t, "en", "{n, number, ¤#,##0 ¤¤}")
 
 	f(t, "en", "{n, number, ::compact-shrt}", invalid("::compact-shrt"))
 	f(t, "en", "{n, number, ::currency/EURO}", invalid("::currency/EURO"))
@@ -86,6 +94,16 @@ func TestErrors(t *testing.T) {
 		invalid("::usage/road measure-unit/length-meterz"))
 	f(t, "en", "{d, date, ::yMMMd!}", invalid("::yMMMd!"))
 	f(t, "en", "{d, date, ::yMMMdi}", invalid("::yMMMdi"))
+
+	f(t, "en", "{n, number, 0#}", invalidPattern("0#"))
+	f(t, "en", "{n, number, @0}", invalidPattern("@0"))
+	f(t, "en", "{n, number, #,##0,}", invalidPattern("#,##0,"))
+	f(t, "en", "{n, number, #,,##0}", invalidPattern("#,,##0"))
+	f(t, "en", "{n, number, #,##0E0}", invalidPattern("#,##0E0"))
+	f(t, "en", "{n, number, 0.0.0}", invalidPattern("0.0.0"))
+	f(t, "en", "{n, number, 0;0;0}", invalidPattern("0;0;0"))
+	f(t, "en", "{n, number, *x0*y}", invalidPattern("*x0*y"))
+	f(t, "en", "{n, number, 0*}", invalidPattern("0*"))
 
 	f(t, "en", "{n,spellout,%spellout-cardinal-feminine}",
 		unknown("%spellout-cardinal-feminine"))
@@ -108,8 +126,10 @@ func TestErrors(t *testing.T) {
 
 	// Errors follow message order, including inside options.
 	f(t, "en", "{x, plural, other{{n, number, ::compact-shrt} "+
-		"{x, select, other{{d, date, ::yMMMd!}}}}} {n, spellout, %spellout-ordinal}",
-		invalid("::compact-shrt"), invalid("::yMMMd!"), ignored("%spellout-ordinal"))
+		"{x, select, other{{d, date, ::yMMMd!}}}}} {n, spellout, %spellout-ordinal}"+
+		" {n, number, 0#}",
+		invalid("::compact-shrt"), invalid("::yMMMd!"), ignored("%spellout-ordinal"),
+		invalidPattern("0#"))
 }
 
 func TestErrorsBreak(t *testing.T) {
@@ -161,6 +181,11 @@ func BenchmarkErrors(b *testing.B) {
 		{
 			name: "number unsupported", locale: "en",
 			valid: "{n, number, ::currency/XYZ}",
+		},
+		{
+			name: "number pattern", locale: "en",
+			valid:   "{n, number, #,##0.00 ¤}",
+			invalid: "{n, number, #,##0.00,}", invalidErrs: 1,
 		},
 		{
 			name: "date skeleton", locale: "en",
@@ -248,6 +273,7 @@ func FuzzErrors(f *testing.F) {
 		"{d, date, ::yMMMd!}",
 		"{n, spellout, %spellout-ordinal }",
 		"{x, plural, other{{n, ordinal,%digits-ordinal}}}",
+		"{n, number, #,##0.00;(#,##0.00)} {n,number,0* } {d, date, yyyy-MM-dd}",
 	} {
 		f.Add("en", s)
 	}

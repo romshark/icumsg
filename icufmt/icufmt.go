@@ -22,7 +22,7 @@ import (
 
 var (
 	// ErrUnsupported reports an argument style that ICU formats but cldr can't,
-	// such as the pattern #,##0.00 or the skeleton ::currency/XYZ.
+	// such as the pattern ¤#,##0 ¤¤ or the skeleton ::currency/XYZ.
 	ErrUnsupported = errors.New("unsupported style")
 
 	// ErrMissingArg reports an argument without a value.
@@ -51,14 +51,20 @@ type Message struct {
 // tokens are the tokens of src from [icumsg.Tokenizer.Tokenize].
 //
 // Compile fails with the first [icustyle.StyleError] of [icustyle.Errors],
-// or with one whose Err wraps [ErrUnsupported]. It rejects patterns,
-// such as #,##0.00 and yyyy-MM-dd, and skeletons that cldr can't format,
-// such as currency/XYZ.
+// or with one whose Err wraps [ErrUnsupported] for a style that cldr can't
+// format, such as the skeleton ::currency/XYZ or the date pattern y-ii.
+//
+// A pattern, such as #,##0.00 or yyyy-MM-dd, includes the whitespace around it,
+// as ICU's [MessagePattern] parses it. So {n, number, 0.0} writes " 2.0" for 2.
+// Style keywords, such as integer, [ignore case].
 //
 // {n, number, currency} takes the currency from [currency.ForLocale]
 // at the current time. So it infers the region of a locale without one,
 // such as US for en. ICU [doesn't infer it] and writes ¤3.00 in en.
+// Patterns don't infer it, as [number.Pattern] describes.
 //
+// [MessagePattern]: https://github.com/unicode-org/icu/blob/release-78.3/icu4c/source/common/messagepattern.cpp#L663
+// [ignore case]: https://github.com/unicode-org/icu/blob/release-78.3/icu4c/source/i18n/msgfmt.cpp#L1796
 // [doesn't infer it]: https://github.com/unicode-org/icu/blob/release-78.3/icu4c/source/common/ucurr.cpp#L346
 func Compile(tag locale.Tag, src string, tokens []icumsg.Token) (*Message, error) {
 	for err := range icustyle.Errors(tag, src, tokens) {
@@ -218,6 +224,60 @@ func (c *compiler) simpleArg(i int) (node, int, error) {
 	return a, i, err
 }
 
+// styleType returns the type of the style token at index i.
+// ICU [ignores the case] of keywords, such as INTEGER.
+//
+// [ignores the case]: https://github.com/unicode-org/icu/blob/release-78.3/icu4c/source/i18n/msgfmt.cpp#L1796
+func (c *compiler) styleType(i int) icumsg.TokenType {
+	t := c.tokens[i].Type
+	if t != icumsg.TokenTypeArgStyleCustom {
+		return t
+	}
+	s := c.text(i)
+	for _, k := range [...]struct {
+		name string
+		t    icumsg.TokenType
+	}{
+		{"short", icumsg.TokenTypeArgStyleShort},
+		{"medium", icumsg.TokenTypeArgStyleMedium},
+		{"long", icumsg.TokenTypeArgStyleLong},
+		{"full", icumsg.TokenTypeArgStyleFull},
+		{"integer", icumsg.TokenTypeArgStyleInteger},
+		{"currency", icumsg.TokenTypeArgStyleCurrency},
+		{"percent", icumsg.TokenTypeArgStylePercent},
+	} {
+		if equalFoldASCII(s, k.name) {
+			return k.t
+		}
+	}
+	return t
+}
+
+// equalFoldASCII reports whether s equals the lowercase word w,
+// ignoring the case of ASCII letters only.
+func equalFoldASCII(s, w string) bool {
+	if len(s) != len(w) {
+		return false
+	}
+	for i := range len(s) {
+		if s[i]|0x20 != w[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// pattern returns the text of the style token at index i with the
+// whitespace around it, which ICU [keeps in patterns].
+//
+// [keeps in patterns]: https://github.com/unicode-org/icu/blob/release-78.3/icu4c/source/common/messagepattern.cpp#L663
+func (c *compiler) pattern(i int) string {
+	t := c.tokens[i]
+	start := strings.LastIndexByte(c.src[:t.IndexStart], ',') + 1
+	end := t.IndexEnd + strings.IndexByte(c.src[t.IndexEnd:], '}')
+	return c.src[start:end]
+}
+
 func isArgType(t icumsg.TokenType) bool {
 	return icumsg.TokenTypeArgTypeNumber <= t && t <= icumsg.TokenTypeArgTypeDuration
 }
@@ -232,7 +292,7 @@ func (c *compiler) format(argType icumsg.TokenType, style int) (formatter, error
 	var styleType icumsg.TokenType
 	var s string
 	if style >= 0 {
-		styleType, s = c.tokens[style].Type, c.text(style)
+		styleType, s = c.styleType(style), c.text(style)
 	}
 	switch argType {
 	case icumsg.TokenTypeArgTypeNumber:
@@ -260,6 +320,11 @@ func (c *compiler) format(argType icumsg.TokenType, style int) (formatter, error
 			}
 			return numberFormat{f, false}, nil
 		}
+		f, err := number.Pattern(c.tag, c.pattern(style))
+		if err != nil {
+			return nil, styleError(style, err)
+		}
+		return numberFormat{f, true}, nil
 	case icumsg.TokenTypeArgTypeDate, icumsg.TokenTypeArgTypeTime:
 		length := datetime.Medium
 		switch styleType {
@@ -277,7 +342,11 @@ func (c *compiler) format(argType icumsg.TokenType, style int) (formatter, error
 			}
 			return dateFormat{f}, nil
 		default:
-			return nil, styleError(style, nil)
+			f, err := datetime.Pattern(c.tag, c.pattern(style))
+			if err != nil {
+				return nil, unsupported(style, err)
+			}
+			return dateFormat{f}, nil
 		}
 		if argType == icumsg.TokenTypeArgTypeDate {
 			return dateFormat{datetime.Date(c.tag, length)}, nil
@@ -311,18 +380,24 @@ func (c *compiler) format(argType icumsg.TokenType, style int) (formatter, error
 		}
 		return ordinalFormat{f, c.decimal}, nil
 	}
-	return nil, styleError(style, nil) // A pattern.
+	return nil, nil // Unreachable with the tokens of Tokenize.
 }
 
-// styleError returns the error of the style token at index i,
-// with err from cldr, or nil for a pattern.
+// styleError returns the error of the style token at index i with err from cldr.
 func styleError(i int, err error) error {
-	switch {
-	case err == nil:
-		err = ErrUnsupported
-	case errors.Is(err, number.ErrUnsupported), errors.Is(err, datetime.ErrUnsupported):
-		err = fmt.Errorf("%w: %w", ErrUnsupported, err)
+	if errors.Is(err, number.ErrUnsupported) || errors.Is(err, datetime.ErrUnsupported) {
+		return unsupported(i, err)
 	}
+	return icustyle.StyleError{TokenIndex: i, Err: err}
+}
+
+// unsupported returns the error of the style token at index i, which ICU
+// formats and cldr fails to format with err. ICU [takes any date pattern].
+// It stops writing at a letter that's no field, such as i in y-ii.
+//
+// [takes any date pattern]: https://github.com/unicode-org/icu/blob/release-78.3/icu4c/source/i18n/msgfmt.cpp#L1754
+func unsupported(i int, err error) error {
+	err = fmt.Errorf("%w: %w", ErrUnsupported, err)
 	return icustyle.StyleError{TokenIndex: i, Err: err}
 }
 
@@ -386,8 +461,8 @@ func keyword(t icumsg.TokenType) string {
 // selector returns the format whose operands select the plural keyword,
 // or nil to select it by the number. ICU [takes] the format of the first
 // argument named name in other, unless # comes first. It selects by the
-// formatted number only if a DecimalFormat formats it, as with the styles
-// integer, currency and percent.
+// formatted number only if a DecimalFormat formats it, as with patterns and
+// the styles integer, currency and percent.
 //
 // [takes]: https://github.com/unicode-org/icu/blob/release-78.3/icu4c/source/i18n/msgfmt.cpp#L1962-L1996
 func (c *compiler) selector(name string, other []node) numFormat {

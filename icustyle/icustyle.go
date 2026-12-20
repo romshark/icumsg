@@ -22,6 +22,12 @@ var (
 	// [date skeleton]: https://www.unicode.org/reports/tr35/tr35-dates.html#Matching_Skeletons
 	ErrInvalidSkeleton = errors.New("invalid skeleton")
 
+	// ErrInvalidPattern reports a [number pattern] that ICU4C [rejects], such as 0#.
+	//
+	// [number pattern]: https://www.unicode.org/reports/tr35/tr35-numbers.html#Number_Patterns
+	// [rejects]: https://github.com/unicode-org/icu/blob/release-78.3/icu4c/source/i18n/msgfmt.cpp#L1724
+	ErrInvalidPattern = errors.New("invalid pattern")
+
 	// ErrUnknownRuleSet reports a spellout, ordinal or duration rule set
 	// that the locale lacks. ICU4C [ignores] it and uses the default rule set.
 	//
@@ -42,8 +48,9 @@ var (
 // can't format, with an Err that wraps
 // [github.com/romshark/icumsg/icufmt.ErrUnsupported].
 type StyleError struct {
-	TokenIndex int   // Index of the style token.
-	Err        error // ErrInvalidSkeleton, ErrUnknownRuleSet or ErrIgnoredRuleSet.
+	TokenIndex int // Index of the style token.
+	// ErrInvalidSkeleton, ErrInvalidPattern, ErrUnknownRuleSet or ErrIgnoredRuleSet.
+	Err error
 }
 
 func (e StyleError) Error() string { return e.Err.Error() }
@@ -85,8 +92,16 @@ func check(
 	s := src[style.IndexStart:style.IndexEnd]
 	switch argType {
 	case icumsg.TokenTypeArgTypeNumber:
-		if style.Type == icumsg.TokenTypeArgStyleSkeleton {
+		switch style.Type {
+		case icumsg.TokenTypeArgStyleSkeleton:
 			return checkNumberSkeleton(s[len("::"):])
+		case icumsg.TokenTypeArgStyleInteger, icumsg.TokenTypeArgStyleCurrency,
+			icumsg.TokenTypeArgStylePercent:
+			return nil
+		}
+		err := number.PatternValidityError(pattern(src, style))
+		if errors.Is(err.Unwrap(), number.ErrSyntax) {
+			return ErrInvalidPattern
 		}
 	case icumsg.TokenTypeArgTypeDate, icumsg.TokenTypeArgTypeTime:
 		if style.Type == icumsg.TokenTypeArgStyleSkeleton {
@@ -103,6 +118,16 @@ func check(
 		}
 	}
 	return nil
+}
+
+// pattern returns the text of the style token with the whitespace around it,
+// which ICU4C [keeps in patterns].
+//
+// [keeps in patterns]: https://github.com/unicode-org/icu/blob/release-78.3/icu4c/source/common/messagepattern.cpp#L663
+func pattern(src string, style icumsg.Token) string {
+	start := strings.LastIndexByte(src[:style.IndexStart], ',') + 1
+	end := style.IndexEnd + strings.IndexByte(src[style.IndexEnd:], '}')
+	return src[start:end]
 }
 
 func checkNumberSkeleton(s string) error {

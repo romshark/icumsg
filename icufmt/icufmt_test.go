@@ -86,6 +86,18 @@ func TestFormat(t *testing.T) {
 	f(t, "en", "{n, number, ::measure-unit/length-meter unit-width-full-name}",
 		n(5), "5 meters")
 	f(t, "en", "{n, number, ::currency/EUR}", n(3), "€3.00")
+	f(t, "en", "{n,number,#,##0.00} | {n,number,0.###E0} | {n,number,#%}", n(1234.5),
+		"1,234.50 | 1.234E3 | 123450%")
+	f(t, "de", "{n,number,#,##0.00 'kg'}", n(1234.5), "1.234,50 kg")
+	f(t, "es", "{n,number,#,##0}", n(1234), "1.234")
+	f(t, "en-US", "{n,number,¤#,##0.00} | {n,number,#,##0 ¤¤¤}", n(1),
+		"$1.00 | 1 US dollar")
+	f(t, "en", "{n,number,¤#,##0.00}", n(3), "¤3.00")
+	// Patterns keep the whitespace around them.
+	f(t, "en", "[{n, number, 0.0 }] [{n,number,0.0}]", n(2), "[ 2.0 ] [2.0]")
+	// Keywords ignore case. Those of the other type are patterns.
+	f(t, "en", "{n, number, INTEGER} | {d, date, Short} | {n,number,short}",
+		map[string]any{"n": 1234.5, "d": d}, "1,234 | 12/6/25 | short1234")
 
 	f(t, "en", "{d, date} | {d, time} | {d, date, short} | {d, time, full}"+
 		" | {d, date, ::yMMMd}", map[string]any{"d": d},
@@ -97,6 +109,10 @@ func TestFormat(t *testing.T) {
 	f(t, "en", "{d, date, ::yQQQQ} | {d, date, ::yMMMdw} | {d, time, ::hmB}",
 		map[string]any{"d": d},
 		"4th quarter 2025 | Dec 6, 2025 (week: 49) | 5:46 in the morning")
+	f(t, "en", "{d,date,yyyy-MM-dd} | {d,time,h 'o''clock' a}", map[string]any{"d": d},
+		"2025-12-06 | 5 o'clock AM")
+	f(t, "de", "{d,date,EEEE, d. MMMM y}", map[string]any{"d": d},
+		"Samstag, 6. Dezember 2025")
 
 	f(t, "en", "{n, spellout} | {n,spellout,%spellout-ordinal} | {n, ordinal}"+
 		" | {n, duration} | {n,duration,%with-words}", n(62),
@@ -151,6 +167,9 @@ func TestFormat(t *testing.T) {
 	// Skeletons select by the number.
 	f(t, "en", "{n, plural, one{one #} other{{n, number, ::.00}}}", n(1.0004), "1.00")
 	f(t, "en", "{n, plural, one{one #} other{{n, number, ::.00}}}", n(1), "one 1")
+	// Patterns select by the formatted number.
+	f(t, "en", "{n, plural, one{one #} other{{n,number,0.00}}}", n(1), "1.00")
+	f(t, "en", "{n, plural, one{one #} other{{n,number,0.##}}}", n(1.0004), "one 1")
 	f(t, "en", "{n, plural, offset:1 one{one # {n}} other{other # {n, number, integer}}}",
 		n(2.2), "other 1.2 2")
 
@@ -242,13 +261,17 @@ func TestCompileErrors(t *testing.T) {
 		icustyle.ErrUnknownRuleSet)
 	f(t, "{x, plural, other{{n, spellout, %spellout-ordinal}}}", "%spellout-ordinal",
 		icustyle.ErrIgnoredRuleSet)
+	f(t, "{d, date, y-ii} {n, number, 0#}", "0#", icustyle.ErrInvalidPattern)
 
-	// Patterns.
-	f(t, "{n, number, #,##0.00}", "#,##0.00", icufmt.ErrUnsupported)
-	f(t, "{d, date, yyyy-MM-dd}", "yyyy-MM-dd", icufmt.ErrUnsupported)
-	f(t, "{t, time, h 'o''clock' a}", "h 'o''clock' a", icufmt.ErrUnsupported)
-	f(t, "{n, number, short}", "short", icufmt.ErrUnsupported)
+	// Patterns that cldr can't format.
+	f(t, "{n, number, ¤#,##0 ¤¤}", "¤#,##0 ¤¤", number.ErrUnsupported)
+	f(t, "{n, number, ¤#,##0 ¤¤}", "¤#,##0 ¤¤", icufmt.ErrUnsupported)
+	// ICU writes date patterns up to the first letter that's no field.
+	f(t, "{d, date, y-ii}", "y-ii", datetime.ErrSyntax)
+	f(t, "{d, date, y-ii}", "y-ii", icufmt.ErrUnsupported)
 	f(t, "{d, date, percent}", "percent", icufmt.ErrUnsupported)
+	f(t, "{t, time, OO}", "OO", icufmt.ErrUnsupported)
+	f(t, "{d, date, ddd}", "ddd", datetime.ErrUnsupported)
 
 	// Skeletons that cldr can't format.
 	f(t, "{n, number, ::currency/XYZ}", "::currency/XYZ", number.ErrUnsupported)
@@ -318,7 +341,8 @@ func TestAppendAllocs(t *testing.T) {
 	m, _, err := compile(t, "en",
 		"Hi {name}, {n, plural, one{# message} other{# messages}}"+
 			" {d, number, ::measure-unit/length-kilometer} on {t, date, ::MMMMd},"+
-			" {p, ordinal}, {p, spellout}, {g, select, female{she} other{they}}")
+			" {p, ordinal}, {p, spellout}, {g, select, female{she} other{they}}"+
+			" {n, plural, other{{n,number,#,##0.00 ¤¤¤}}} {t,time,HH:mm}")
 	test.RequireNoErr(t, err)
 	name, n, d, tm, p, g := "Ann", 1234, 42.195, time.UnixMilli(1765000000000).UTC(), 3,
 		"female"
@@ -408,6 +432,7 @@ func FuzzFormat(f *testing.F) {
 		"{n, selectordinal, one{#st} other{#th}}",
 		"{n, number, ::compact-short} {n, spellout} {n, ordinal} {n, duration}",
 		"{d, date, ::yMMMd} {d, time, short}",
+		"{n, number, #,##0.00 ¤¤¤} {n,number,Integer} {d, date, yyyy-MM-dd 'at' HH:mm}",
 	} {
 		f.Add("en", s)
 	}

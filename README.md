@@ -234,8 +234,8 @@ func main() {
 ## Style Checks
 
 Package [icustyle](https://pkg.go.dev/github.com/romshark/icumsg/icustyle) reports
-invalid number, date and time skeletons, and `spellout`, `ordinal` and `duration`
-rule sets that the locale lacks. ICU4C
+invalid number, date and time skeletons, invalid number patterns, and `spellout`,
+`ordinal` and `duration` rule sets that the locale lacks. ICU4C
 [silently replaces](https://github.com/unicode-org/icu/blob/release-78.3/icu4c/source/i18n/msgfmt.cpp#L1576-L1585)
 such a rule set with the default one.
 
