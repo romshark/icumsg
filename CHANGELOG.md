@@ -6,6 +6,10 @@ workflow publishes the section of a version as its GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-30
+
+A security fix for number skeletons and locale fixes with github.com/romshark/cldr v0.6.2.
+
 ### Fixed
 
 - Upgrade github.com/romshark/cldr to [v0.6.2](https://github.com/romshark/cldr/releases/tag/v0.6.2), whose fixes change the output of `icufmt.Message.Format` in some locales, such as times in de-US.
@@ -174,7 +178,8 @@ First release, with plural rules generated from CLDR 47.
 
 - Add `icumsg.Tokenizer`, which splits ICU messages into tokens and checks plural options against the plural rules of the locale, `icumsg.Options`, which iterates over the options of an argument, and `icumsg.Completeness`, which reports incomplete and rejected select, plural and selectordinal options.
 
-[Unreleased]: https://github.com/romshark/icumsg/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/romshark/icumsg/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/romshark/icumsg/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/romshark/icumsg/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/romshark/icumsg/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/romshark/icumsg/compare/v0.6.0...v0.7.0
