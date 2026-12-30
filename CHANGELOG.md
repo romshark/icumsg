@@ -6,6 +6,14 @@ workflow publishes the section of a version as its GitHub release notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- Upgrade github.com/romshark/cldr to [v0.6.2](https://github.com/romshark/cldr/releases/tag/v0.6.2), whose fixes change the output of `icufmt.Message.Format` in some locales, such as times in de-US.
+
+### Security
+
+- Fail with `icufmt.ErrUnsupported` in `icufmt.Compile` for skeletons such as ::scale/1E9999999, which made every call of `icufmt.Message.Format` write 13 MB of text. This affects v0.7.0 through v0.8.0 in applications that compile messages from untrusted text, such as translations. Upgrade to v0.8.1, or require github.com/romshark/cldr [v0.6.1](https://github.com/romshark/cldr/releases/tag/v0.6.1) or later.
+
 ## [0.8.0] - 2026-12-20
 
 Number and date patterns, more date skeleton fields, and number pattern checks.
